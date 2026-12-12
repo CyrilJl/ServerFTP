@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
   <title>ServerFTP</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="titlebar"><span class="titlebar-name">ServerFTP</span><span class="titlebar-sep">/</span><span id="page-title"></span></div>
+  <div class="titlebar"><span class="titlebar-name">ServerFTP</span><span class="titlebar-sep">/</span><span id="page-title"></span><span class="spacer"></span><button class="theme-toggle" id="theme-toggle" data-action="toggle-theme"></button></div>
   <aside class="sidebar">
     <div class="brand">
-      <div class="brand-logo"><svg viewBox="0 0 24 24"><path d="M8 19V6m0 0-4 4m4-4 4 4M16 5v13m0 0 4-4m-4 4-4-4"/></svg></div>
+      <div class="brand-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#17428c"/><path d="M45.1 22.8A16 16 0 1 0 45.1 41.2" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M28 32h25M47 26l6 6-6 6" fill="none" stroke="#f47230" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="32" r="3.5" fill="#fff"/></svg></div>
       <div><div class="brand-name">ServerFTP</div><div class="brand-sub">Console d'administration</div></div>
     </div>
     <nav id="nav"></nav>

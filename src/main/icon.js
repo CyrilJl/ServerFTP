@@ -1,36 +1,65 @@
 'use strict';
-// Icône dessinée par code (pas de binaire dans le dépôt) : carré arrondi bleu + flèches ↑↓.
+// Icône dessinée par code (pas de binaire dans le dépôt) : anneau ouvert d'où sort une flèche
+// (« sortie maîtrisée »). Même dessin que le logo SVG de la console, sur une grille de 64 unités.
 // format : 'bgra' (nativeImage.createFromBitmap) ou 'rgba' (PNG).
+
+const BG = [0x17, 0x42, 0x8c];
+const WHITE = [255, 255, 255];
+const ORANGE = [0xf4, 0x72, 0x30];
+
+// Distance d'un point au segment [a, b]
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+const GAP = (35 * Math.PI) / 180; // ouverture de l'anneau, de part et d'autre de l'axe horizontal droit
+const ENDS = [[32 + 16 * Math.cos(GAP), 32 - 16 * Math.sin(GAP)], [32 + 16 * Math.cos(GAP), 32 + 16 * Math.sin(GAP)]];
+
+// Couleur du point (X, Y) en unités 64, ou null hors du carré arrondi
+function colorAt(X, Y) {
+  const r = 14;
+  const cx = Math.min(Math.max(X, r), 64 - r);
+  const cy = Math.min(Math.max(Y, r), 64 - r);
+  if (Math.hypot(X - cx, Y - cy) > r) return null;
+
+  if (Math.hypot(X - 27, Y - 32) <= 3.5) return WHITE; // point central
+
+  const arrow = Math.min(segDist(X, Y, 28, 32, 53, 32), segDist(X, Y, 47, 26, 53, 32), segDist(X, Y, 53, 32, 47, 38));
+  if (arrow <= 2.5) return ORANGE;
+
+  const ang = Math.abs(Math.atan2(Y - 32, X - 32));
+  const ring = ang >= GAP
+    ? Math.abs(Math.hypot(X - 32, Y - 32) - 16)
+    : Math.min(...ENDS.map(([ex, ey]) => Math.hypot(X - ex, Y - ey)));
+  if (ring <= 2.5) return WHITE;
+
+  return BG;
+}
+
 function drawIcon(size, format = 'rgba') {
   const buf = Buffer.alloc(size * size * 4);
-  const r = size * 0.22;
-  const s = size / 32;
+  const n = 4; // anticrénelage : n×n échantillons par pixel
+  const k = 64 / size;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      // anticrénelage simple : 4 échantillons par pixel
       let cover = 0;
-      let white = 0;
-      for (const [ox, oy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
-        const px = x + ox;
-        const py = y + oy;
-        const cx = Math.min(Math.max(px, r), size - r);
-        const cy = Math.min(Math.max(py, r), size - r);
-        if (Math.hypot(px - cx, py - cy) > r) continue;
-        cover++;
-        const X = px / s;
-        const Y = py / s;
-        const upHead = Y >= 7 && Y <= 14 && Math.abs(X - 11) <= (Y - 7) * 0.85;
-        const upStem = X >= 9.5 && X <= 12.5 && Y >= 13 && Y <= 25;
-        const dnHead = Y >= 18 && Y <= 25 && Math.abs(X - 21) <= (25 - Y) * 0.85;
-        const dnStem = X >= 19.5 && X <= 22.5 && Y >= 7 && Y <= 19;
-        if (upHead || upStem || dnHead || dnStem) white++;
+      const sum = [0, 0, 0];
+      for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+          const c = colorAt((x + (i + 0.5) / n) * k, (y + (j + 0.5) / n) * k);
+          if (!c) continue;
+          cover++;
+          sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2];
+        }
       }
       if (!cover) continue;
-      const w = white / cover;
-      const rgb = [Math.round(37 + (255 - 37) * w), Math.round(125 + (255 - 125) * w), Math.round(224 + (255 - 224) * w)];
-      const i = (y * size + x) * 4;
-      if (format === 'bgra') { buf[i] = rgb[2]; buf[i + 1] = rgb[1]; buf[i + 2] = rgb[0]; } else { buf[i] = rgb[0]; buf[i + 1] = rgb[1]; buf[i + 2] = rgb[2]; }
-      buf[i + 3] = Math.round((cover / 4) * 255);
+      const rgb = sum.map((v) => Math.round(v / cover));
+      const p = (y * size + x) * 4;
+      if (format === 'bgra') { buf[p] = rgb[2]; buf[p + 1] = rgb[1]; buf[p + 2] = rgb[0]; } else { buf[p] = rgb[0]; buf[p + 1] = rgb[1]; buf[p + 2] = rgb[2]; }
+      buf[p + 3] = Math.round((cover / (n * n)) * 255);
     }
   }
   return buf;

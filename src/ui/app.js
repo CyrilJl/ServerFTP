@@ -247,6 +247,7 @@ function niceMax(v) {
 }
 function niceBytesMax(v) {
   // échelle en multiples "ronds" de Ko/Mo
+  if (v <= 1024) return 1024; // axe minimal : 1 Ko(/s)
   const unit = v >= 1024 * 1024 * 1024 ? 1024 ** 3 : v >= 1024 * 1024 ? 1024 ** 2 : 1024;
   return niceMax(v / unit) * unit;
 }
@@ -347,7 +348,7 @@ function drawDailyChart() {
     if (i % 5 === 4 || i === data.length - 1) {
       g += `<text class="axis-text" x="${cx}" y="${H - 6}" text-anchor="middle">${d.day.slice(8)}/${d.day.slice(5, 7)}</text>`;
     }
-    if (S.dailyHover === i) bars = `<rect x="${L + gw * i}" y="${T}" width="${gw}" height="${ph}" fill="rgba(255,255,255,.04)"/>` + bars;
+    if (S.dailyHover === i) bars = `<rect x="${L + gw * i}" y="${T}" width="${gw}" height="${ph}" fill="var(--chart-hover)"/>` + bars;
   });
   let tip = '';
   const d = data[S.dailyHover];
@@ -434,7 +435,7 @@ function sessionsTable() {
         <td>${s.secure ? `<span class="badge good">${icon('lock')}TLS${s.prot === 'P' ? ' + données' : ''}</span>` : `<span class="badge warn">${icon('unlock')}En clair</span>`}
           <div class="muted" style="font-size:12px;margin-top:3px">depuis ${fmtDur(Date.now() - s.connectedAt)}</div></td>
         <td><div class="mono ellipsis" style="max-width:220px" title="${esc(s.cwd)}">${esc(s.cwd)}</div><div class="muted mono ellipsis" style="font-size:11.5px;max-width:220px" title="${esc(s.lastCommand)}">${esc(s.lastCommand)}</div></td>
-        <td style="width:300px">${t ? `<div style="display:flex;align-items:center;gap:6px"><span class="badge ${t.dir === 'up' ? '' : 'info'}" ${t.dir === 'up' ? 'style="background:rgba(231,102,36,.14);color:#f0915c"' : ''}>${icon(t.dir)}${t.dir === 'up' ? 'Envoi' : 'Téléchargement'}</span><span class="mono ellipsis" style="max-width:150px" title="${esc(t.path)}">${esc(t.path.split('/').pop())}</span></div>
+        <td style="width:300px">${t ? `<div style="display:flex;align-items:center;gap:6px"><span class="badge ${t.dir === 'up' ? 'up' : 'info'}">${icon(t.dir)}${t.dir === 'up' ? 'Envoi' : 'Téléchargement'}</span><span class="mono ellipsis" style="max-width:150px" title="${esc(t.path)}">${esc(t.path.split('/').pop())}</span></div>
           <div class="progress ${t.dir === 'up' ? 'up' : ''}" style="margin-top:6px"><div style="width:${pct ?? 100}%;${pct === null ? 'opacity:.35' : ''}"></div></div>
           <div class="muted" style="font-size:12px;margin-top:3px;white-space:nowrap">${fmtBytes(t.bytes)}${t.size ? ` / ${fmtBytes(t.size)}` : ''} · ${fmtRate(t.speed)}</div>` : '<span class="muted">—</span>'}</td>
         <td class="num"><div>↓ ${fmtBytes(s.totalDown)}</div><div class="muted">↑ ${fmtBytes(s.totalUp)}</div></td>
@@ -971,6 +972,7 @@ const ACTIONS = {
     }
   },
   'open-data': () => call('open:dataDir'),
+  'toggle-theme': () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'),
 
   'service-install': async () => {
     const ok = await confirmModal({
@@ -1198,6 +1200,7 @@ setInterval(() => {
 
 // Point d'entrée pour la vérification automatisée (captures d'écran)
 window.__nav = (p) => {
+  if (/^theme[:-]/.test(p)) { setTheme(p.slice(6)); return; }
   S.edit = null;
   S.modal = null;
   if (p === 'user-edit') {
@@ -1209,7 +1212,26 @@ window.__nav = (p) => {
   nav(p);
 };
 
+// ---------------------------------------------------------------- thème
+function renderThemeToggle() {
+  const light = document.documentElement.dataset.theme === 'light';
+  // Le bouton indique le thème vers lequel il bascule
+  $('#theme-toggle').innerHTML = light
+    ? `<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Mode sombre`
+    : `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Mode clair`;
+}
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('theme', t); } catch { /* ignoré */ }
+  renderThemeToggle();
+  api.call('app:setTheme', t).catch(() => {});
+  if (S.page === 'dashboard') { drawLiveChart(); drawDailyChart(); }
+}
+
 (async () => {
+  renderThemeToggle();
+  api.call('app:setTheme', document.documentElement.dataset.theme).catch(() => {});
   await refreshState();
   nav('dashboard');
 })();

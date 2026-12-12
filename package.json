@@ -1,6 +1,6 @@
 {
   "name": "serverftp",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Serveur FTP/FTPS pour Windows avec console d'administration",
   "main": "src/main/main.js",
   "scripts": {

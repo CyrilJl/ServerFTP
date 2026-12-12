@@ -18,6 +18,10 @@ const dataDir = process.env.FTPSERVER_DATA
     : path.join(__dirname, '..', '..', 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 
+// En développement, profil séparé : ne pas entrer en conflit avec la version installée
+// (verrou d'instance unique, stockage local).
+if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'ServerFTP-dev'));
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
@@ -199,6 +203,13 @@ const LOCAL = {
   },
   'open:dataDir': () => shell.openPath(dataDir),
   'app:setLoginItem': async (enabled) => { const v = setLoginItem(enabled); await pushState(); return v; },
+  // Boutons de fenêtre Windows et fond de la fenêtre assortis au thème de l'interface
+  'app:setTheme': (t) => {
+    const light = t === 'light';
+    const bg = light ? '#f3f4f6' : '#111316';
+    win.setBackgroundColor(bg);
+    win.setTitleBarOverlay({ color: bg, symbolColor: light ? '#3c434d' : '#c9ced6', height: 40 });
+  },
 
   'audit:export': async (q) => {
     const rows = await backend.call('audit:query', [{ ...q, limit: 50000 }]);
@@ -279,7 +290,9 @@ app.whenReady().then(async () => {
   try { initLoginItem(); } catch { /* non bloquant */ }
   svc = await service.status();
   // SERVERFTP_REMOTE=1 : se connecter à un hôte lancé à la main (tests, sans service installé)
-  if (svc.installed || process.env.SERVERFTP_REMOTE) useRemote(); else await useLocal();
+  // Le service n'est utilisé que s'il travaille sur ce dossier de données (ses fichiers WinSW y sont).
+  const serviceUsesMyData = svc.installed && fs.existsSync(service.paths(dataDir).xml);
+  if (serviceUsesMyData || process.env.SERVERFTP_REMOTE) useRemote(); else await useLocal();
   createWindow();
   tray = new Tray(makeIcon(16));
   tray.on('double-click', () => { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); });
