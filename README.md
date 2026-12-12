@@ -3,6 +3,24 @@
 Serveur FTP/FTPS pour Windows (Node.js + Electron) avec console d'administration.
 Le moteur FTP est écrit dans le projet, sans bibliothèque FTP tierce, pour garder la main sur chaque commande.
 
+![Tableau de bord : débits en temps réel, volume par jour, activité récente](docs/screenshots/dashboard-dark.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/sessions.png" alt="Sessions"><br><b>Sessions</b> : connexions ouvertes, chiffrement, transferts en cours ; déconnexion ou bannissement en un clic.</td>
+    <td width="50%"><img src="docs/screenshots/users.png" alt="Utilisateurs"><br><b>Utilisateurs</b> : groupes, dossiers, quotas, débits, plages horaires, consommation du jour.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/logs.png" alt="Journal d'audit"><br><b>Journal d'audit</b> : chaque connexion, transfert et opération, filtrable et exportable en CSV.</td>
+    <td><img src="docs/screenshots/security.png" alt="Sécurité"><br><b>Sécurité</b> : listes blanche et noire (IP/CIDR), anti-bruteforce, bannissements.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/dashboard-light.png" alt="Thème clair"><br><b>Thème clair</b>, au choix depuis la barre de titre (par défaut : thème de Windows).</td>
+  </tr>
+</table>
+
+<sub>Captures réalisées avec des comptes et un trafic de démonstration.</sub>
+
 ## Installer
 
 Télécharger `ServerFTP Setup X.Y.Z.exe` depuis les [releases](https://github.com/CyrilJl/ServerFTP/releases) (ou `npm run dist` en local, dans `dist\`). Installation dans Program Files, raccourcis Bureau et menu Démarrer. L'exécutable n'est pas signé : Windows SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »).

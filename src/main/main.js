@@ -317,12 +317,17 @@ app.on('will-quit', async (e) => {
 // Mode vérification : capture chaque page puis quitte.
 async function runScreenshots(dir) {
   fs.mkdirSync(dir, { recursive: true });
+  // Fenêtre en arrière-plan : sans ceci, Chromium peut ne pas repeindre et capturePage
+  // renvoie l'image précédente.
+  win.webContents.setBackgroundThrottling(false);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await wait(Number(process.env.SERVERFTP_SCREENSHOT_DELAY || 6000));
   const pages = (process.env.SERVERFTP_PAGES || 'dashboard,sessions,users,user-edit,groups,security,logs,settings').split(',');
   for (const p of pages) {
     await win.webContents.executeJavaScript(`window.__nav(${JSON.stringify(p)})`);
     await wait(1500);
+    win.webContents.invalidate();
+    await wait(300);
     const img = await win.webContents.capturePage();
     fs.writeFileSync(path.join(dir, `${p}.png`), img.toPNG());
   }
