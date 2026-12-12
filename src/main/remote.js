@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { EventEmitter } = require('events');
+const { L } = require('../i18n');
 
 class RemoteAdmin extends EventEmitter {
   constructor(dataDir) {
@@ -37,15 +38,15 @@ class RemoteAdmin extends EventEmitter {
         res.setEncoding('utf8');
         res.on('data', (d) => { data += d; });
         res.on('end', () => {
-          if (res.statusCode === 403) return reject(new Error("Accès refusé par le service (jeton d'administration illisible ?)."));
+          if (res.statusCode === 403) return reject(new Error(L("Accès refusé par le service (jeton d'administration illisible ?).", 'Access denied by the service (admin token unreadable?).')));
           try {
             const r = JSON.parse(data);
             r.ok ? resolve(r.data) : reject(new Error(r.error));
           } catch (e) { reject(e); }
         });
       });
-      req.setTimeout(timeoutMs, () => req.destroy(new Error('Le service ne répond pas.')));
-      req.on('error', (e) => reject(new Error(e.code === 'ECONNREFUSED' ? 'Service ServerFTP injoignable.' : e.message)));
+      req.setTimeout(timeoutMs, () => req.destroy(new Error(L('Le service ne répond pas.', 'The service does not respond.'))));
+      req.on('error', (e) => reject(new Error(e.code === 'ECONNREFUSED' ? L('Service ServerFTP injoignable.', 'ServerFTP service unreachable.') : e.message)));
       req.end(body);
     });
   }

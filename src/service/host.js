@@ -72,7 +72,7 @@ api.listen(port, '127.0.0.1', () => console.log(`API d'administration sur 127.0.
 api.on('error', (e) => { console.error(`API d'administration : ${e.message}`); process.exit(1); });
 
 if (store.settings.autostart) {
-  server.start().catch((e) => console.error(`Démarrage FTP impossible : ${e.message}`));
+  server.start().catch((e) => console.error(`FTP start failed: ${e.message}`));
 }
 
 async function shutdown() {

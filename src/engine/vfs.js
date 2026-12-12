@@ -3,6 +3,7 @@
 // "montages" (chemin virtuel -> dossier local) avec des permissions par montage.
 const fs = require('fs');
 const path = require('path');
+const { L } = require('../i18n');
 
 class FtpError extends Error {
   constructor(code, message) {
@@ -50,7 +51,7 @@ class VFS {
     for (const seg of v.split('/')) {
       if (!seg) continue;
       if (/[\0:<>"|?*]/.test(seg) || RESERVED.test(seg) || /[. ]$/.test(seg)) {
-        throw new FtpError(553, `Nom de fichier non autorisé : ${seg}`);
+        throw new FtpError(553, L(`Nom de fichier non autorisé : ${seg}`, `File name not allowed: ${seg}`));
       }
     }
     return v;
@@ -94,7 +95,7 @@ class VFS {
       try {
         this._realRoots.set(m.localPath, await fs.promises.realpath(m.localPath));
       } catch {
-        throw new FtpError(550, `Dossier du montage ${m.virtualPath} introuvable sur le serveur.`);
+        throw new FtpError(550, L(`Dossier du montage ${m.virtualPath} introuvable sur le serveur.`, `Folder of mount ${m.virtualPath} not found on the server.`));
       }
     }
     return this._realRoots.get(m.localPath);
@@ -104,14 +105,14 @@ class VFS {
   // par lien symbolique/jonction.
   async resolve(vpath, perm) {
     const r = this.find(vpath);
-    if (!r) throw new FtpError(550, 'Accès refusé.');
-    if (perm && !r.mount.perms[perm]) throw new FtpError(550, `Permission refusée (${perm}).`);
+    if (!r) throw new FtpError(550, L('Accès refusé.', 'Access denied.'));
+    if (perm && !r.mount.perms[perm]) throw new FtpError(550, L(`Permission refusée (${perm}).`, `Permission denied (${perm}).`));
     const root = await this._realRoot(r.mount);
     let probe = r.local;
     for (;;) {
       try {
         const real = await fs.promises.realpath(probe);
-        if (!inside(root, real)) throw new FtpError(550, 'Accès refusé (lien hors du montage).');
+        if (!inside(root, real)) throw new FtpError(550, L('Accès refusé (lien hors du montage).', 'Access denied (link outside the mount).'));
         break;
       } catch (e) {
         if (e instanceof FtpError) throw e;

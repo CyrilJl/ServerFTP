@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { promisify } = require('util');
 const { EventEmitter } = require('events');
+const { L, setLang, normLang, defaultLang } = require('../i18n');
 
 const scryptAsync = promisify(crypto.scrypt);
 const pbkdf2Async = promisify(crypto.pbkdf2);
@@ -28,7 +29,8 @@ const DEFAULT_CONFIG = {
     pasvMin: 50000,
     pasvMax: 50100,
     publicIp: '',
-    banner: 'ServerFTP prêt.',
+    lang: '', // fr | en ; vide = langue du système
+    banner: '',
     tlsMode: 'allow', // off | allow | require
     certFile: '',
     keyFile: '',
@@ -143,6 +145,10 @@ class Store extends EventEmitter {
       groups: (raw.groups || []).map((g) => this._normGroup(g)),
       users: (raw.users || []).map((u) => this._normUser(u)),
     };
+    const st = this.data.settings;
+    st.lang = st.lang ? normLang(st.lang) : defaultLang();
+    setLang(st.lang);
+    if (!st.banner && !raw.settings) st.banner = L('ServerFTP prêt.', 'ServerFTP ready.');
     if (!fs.existsSync(this.file)) this.save();
   }
 
@@ -183,6 +189,8 @@ class Store extends EventEmitter {
 
   updateSettings(patch) {
     this.data.settings = { ...this.data.settings, ...patch };
+    this.data.settings.lang = normLang(this.data.settings.lang);
+    setLang(this.data.settings.lang);
     this.save();
     return this.data.settings;
   }
@@ -213,13 +221,13 @@ class Store extends EventEmitter {
 
   saveUser(input) {
     const name = String(input.name || '').trim();
-    if (!/^[\w.@-]{1,64}$/.test(name)) throw new Error("Nom d'utilisateur invalide (lettres, chiffres, . _ - @).");
+    if (!/^[\w.@-]{1,64}$/.test(name)) throw new Error(L("Nom d'utilisateur invalide (lettres, chiffres, . _ - @).", 'Invalid user name (letters, digits, . _ - @).'));
     const other = this.findUserByName(name);
-    if (other && other.id !== input.id) throw new Error('Ce nom est déjà utilisé.');
+    if (other && other.id !== input.id) throw new Error(L('Ce nom est déjà utilisé.', 'This name is already in use.'));
     const existing = input.id ? this.data.users.find((u) => u.id === input.id) : null;
     const user = this._normUser({ ...(existing || {}), ...input, passwordHash: existing ? existing.passwordHash : '' });
     if (input.password) user.passwordHash = hashPassword(input.password);
-    if (!user.passwordHash) throw new Error('Mot de passe requis.');
+    if (!user.passwordHash) throw new Error(L('Mot de passe requis.', 'Password required.'));
     if (existing) Object.assign(existing, user); else this.data.users.push(user);
     this.save();
     return this.publicUser(user);
@@ -250,7 +258,7 @@ class Store extends EventEmitter {
   saveGroup(input) {
     const existing = input.id ? this.data.groups.find((g) => g.id === input.id) : null;
     const group = this._normGroup({ ...(existing || {}), ...input });
-    if (!group.name) throw new Error('Nom de groupe requis.');
+    if (!group.name) throw new Error(L('Nom de groupe requis.', 'Group name required.'));
     if (existing) Object.assign(existing, group); else this.data.groups.push(group);
     this.save();
     return group;

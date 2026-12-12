@@ -2,6 +2,7 @@
 // Serveur FTP : écoute, sessions, ports passifs, débits, quotas disque, statistiques temps réel.
 const fs = require('fs');
 const path = require('path');
+const { L } = require('../i18n');
 const net = require('net');
 const { EventEmitter } = require('events');
 const { FtpSession, withinHours } = require('./session');
@@ -93,7 +94,7 @@ class FtpServer extends EventEmitter {
     const s = this.store.settings;
     await this.reloadTls();
     if (s.tlsMode === 'require' && !this.tlsContext) {
-      this.lastError = `TLS obligatoire mais certificat indisponible : ${this.tlsError}`;
+      this.lastError = L(`TLS obligatoire mais certificat indisponible : ${this.tlsError}`, `TLS required but certificate unavailable: ${this.tlsError}`);
       throw new Error(this.lastError);
     }
     const srv = net.createServer((sock) => this._onConnection(sock));
@@ -101,7 +102,7 @@ class FtpServer extends EventEmitter {
       srv.once('error', reject);
       srv.listen(s.port, s.host, () => { srv.off('error', reject); resolve(); });
     }).catch((e) => {
-      this.lastError = e.code === 'EADDRINUSE' ? `Le port ${s.port} est déjà utilisé (FileZilla Server tourne encore ?).` : e.message;
+      this.lastError = e.code === 'EADDRINUSE' ? L(`Le port ${s.port} est déjà utilisé (FileZilla Server tourne encore ?).`, `Port ${s.port} is already in use (is FileZilla Server still running?).`) : e.message;
       throw new Error(this.lastError);
     });
     srv.on('error', (e) => this.audit.log({ type: 'error', message: e.message }));
@@ -116,7 +117,7 @@ class FtpServer extends EventEmitter {
     if (!this.listener) return;
     const srv = this.listener;
     this.listener = null;
-    for (const sess of this.sessions.values()) sess.kick('Arrêt du serveur.');
+    for (const sess of this.sessions.values()) sess.kick(L('Arrêt du serveur.', 'Server shutting down.'));
     await new Promise((r) => srv.close(() => r()));
     this.startedAt = null;
     this.audit.log({ type: 'server_stop' });
@@ -129,13 +130,13 @@ class FtpServer extends EventEmitter {
     const chk = this.security.check(ip);
     if (!chk.ok) {
       this.audit.log({ type: 'rejected', ip, message: chk.reason });
-      sock.end('421 Connexion refusée.\r\n');
+      sock.end(`421 ${L('Connexion refusée.', 'Connection refused.')}\r\n`);
       setTimeout(() => sock.destroy(), 500).unref();
       return;
     }
     if (this.sessions.size >= this.store.settings.maxSessions) {
-      this.audit.log({ type: 'rejected', ip, message: 'nombre maximal de sessions du serveur atteint' });
-      sock.end('421 Trop de connexions, réessayez plus tard.\r\n');
+      this.audit.log({ type: 'rejected', ip, message: L('nombre maximal de sessions du serveur atteint', 'server session limit reached') });
+      sock.end(`421 ${L('Trop de connexions, réessayez plus tard.', 'Too many connections, try again later.')}\r\n`);
       return;
     }
     const sess = new FtpSession(this, sock);
@@ -177,7 +178,7 @@ class FtpServer extends EventEmitter {
         return srv;
       } catch { /* port occupé, suivant */ }
     }
-    throw new FtpError(425, 'Aucun port passif disponible.');
+    throw new FtpError(425, L('Aucun port passif disponible.', 'No passive port available.'));
   }
 
   // Débit en octets/s pour un transfert : la limite de l'utilisateur est partagée
@@ -236,8 +237,8 @@ class FtpServer extends EventEmitter {
     if (this._tickCount % 15 === 0) {
       const idle = this.store.settings.idleTimeoutSec * 1000;
       for (const s of this.sessions.values()) {
-        if (idle && !s.transfer && Date.now() - s.lastActivity > idle) s.kick("Délai d'inactivité dépassé.");
-        else if (s.limits && !withinHours(s.limits.allowedHours)) s.kick('Fin de la plage horaire autorisée.');
+        if (idle && !s.transfer && Date.now() - s.lastActivity > idle) s.kick(L("Délai d'inactivité dépassé.", 'Idle timeout exceeded.'));
+        else if (s.limits && !withinHours(s.limits.allowedHours)) s.kick(L('Fin de la plage horaire autorisée.', 'End of the allowed time window.'));
       }
     }
     if (this._tickCount % 3600 === 1) this.audit.purge(this.store.settings.logRetentionDays);

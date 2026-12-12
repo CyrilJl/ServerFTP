@@ -9,6 +9,7 @@ const fzimport = require('../engine/fzimport');
 const { RemoteAdmin } = require('./remote');
 const service = require('./service');
 const { drawIcon } = require('./icon');
+const { L, setLang } = require('../i18n');
 
 // Même dossier de données pour l'application et le service.
 const dataDir = process.env.FTPSERVER_DATA
@@ -60,7 +61,7 @@ function loginItemEnabled() {
 }
 
 function setLoginItem(enabled) {
-  if (!app.isPackaged) throw new Error("Disponible uniquement dans la version installée.");
+  if (!app.isPackaged) throw new Error(L('Disponible uniquement dans la version installée.', 'Only available in the installed version.'));
   app.setLoginItemSettings({ openAtLogin: !!enabled, args: LOGIN_ARGS });
   return loginItemEnabled();
 }
@@ -82,6 +83,7 @@ function appInfo() {
 async function fullState() {
   if (mode === 'service' && !backend.connected) return { offline: true, app: appInfo() };
   const st = await backend.call('state');
+  if (st.settings) setLang(st.settings.lang);
   return { ...st, app: appInfo() };
 }
 
@@ -93,7 +95,11 @@ async function pushState() {
 function wire(src) {
   src.on('tick', (t) => send('tick', t));
   src.on('audit', (e) => send('audit', e));
-  src.on('state', (st) => { send('state', { ...st, app: appInfo() }); updateTray(); });
+  src.on('state', (st) => {
+    if (st.settings) setLang(st.settings.lang); // mode service : la langue vient de la configuration du service
+    send('state', { ...st, app: appInfo() });
+    updateTray();
+  });
   src.on('connected', () => pushState());
   src.on('disconnected', () => pushState());
 }
@@ -105,7 +111,7 @@ async function useLocal() {
   wire(backend);
   mode = 'local';
   if (engine.store.settings.autostart) {
-    engine.server.start().catch((e) => send('toast', { kind: 'error', text: `Démarrage impossible : ${e.message}` }));
+    engine.server.start().catch((e) => send('toast', { kind: 'error', text: L(`Démarrage impossible : ${e.message}`, `Cannot start: ${e.message}`) }));
   }
 }
 
@@ -176,16 +182,16 @@ async function updateTray() {
   if (!tray) return;
   let running = false;
   try { running = backend && backend.connected ? (await backend.call('state')).status.running : false; } catch { /* hors ligne */ }
-  const where = mode === 'service' ? 'service Windows' : 'application';
-  tray.setToolTip(`ServerFTP — ${running ? 'en marche' : 'arrêté'} (${where})`);
+  const where = mode === 'service' ? L('service Windows', 'Windows service') : L('application', 'application');
+  tray.setToolTip(`ServerFTP — ${running ? L('en marche', 'running') : L('arrêté', 'stopped')} (${where})`);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Ouvrir ServerFTP', click: () => { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); } },
+    { label: L('Ouvrir ServerFTP', 'Open ServerFTP'), click: () => { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); } },
     { type: 'separator' },
     running
-      ? { label: 'Arrêter le serveur FTP', click: () => backend.call('server:stop') }
-      : { label: 'Démarrer le serveur FTP', enabled: !!(backend && backend.connected), click: () => backend.call('server:start').catch((e) => dialog.showErrorBox('ServerFTP', e.message)) },
+      ? { label: L('Arrêter le serveur FTP', 'Stop the FTP server'), click: () => backend.call('server:stop') }
+      : { label: L('Démarrer le serveur FTP', 'Start the FTP server'), enabled: !!(backend && backend.connected), click: () => backend.call('server:start').catch((e) => dialog.showErrorBox('ServerFTP', e.message)) },
     { type: 'separator' },
-    { label: mode === 'service' ? 'Quitter la console (le service continue)' : 'Quitter (arrête le serveur)', click: () => { quitting = true; app.quit(); } },
+    { label: mode === 'service' ? L('Quitter la console (le service continue)', 'Quit the console (the service keeps running)') : L('Quitter (arrête le serveur)', 'Quit (stops the server)'), click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
@@ -202,6 +208,8 @@ const LOCAL = {
     return r.canceled ? null : r.filePaths[0];
   },
   'open:dataDir': () => shell.openPath(dataDir),
+  // Changement de langue : la navigation étant bloquée côté page, le rechargement part d'ici
+  'app:reload': () => { win.webContents.reload(); updateTray(); },
   'app:setLoginItem': async (enabled) => { const v = setLoginItem(enabled); await pushState(); return v; },
   // Boutons de fenêtre Windows et fond de la fenêtre assortis au thème de l'interface
   'app:setTheme': (t) => {
@@ -214,8 +222,8 @@ const LOCAL = {
   'audit:export': async (q) => {
     const rows = await backend.call('audit:query', [{ ...q, limit: 50000 }]);
     const r = await dialog.showSaveDialog(win, {
-      title: 'Exporter le journal',
-      defaultPath: `journal-ftp-${q.from || ''}_${q.to || ''}.csv`,
+      title: L('Exporter le journal', 'Export the log'),
+      defaultPath: `${L('journal-ftp', 'ftp-log')}-${q.from || ''}_${q.to || ''}.csv`,
       filters: [{ name: 'CSV', extensions: ['csv'] }],
     });
     if (r.canceled) return null;
@@ -226,7 +234,7 @@ const LOCAL = {
   // ----- Service Windows
   'service:status': async () => { await refreshService(); return svc; },
   'service:install': async () => {
-    busy = 'Installation du service…';
+    busy = L('Installation du service…', 'Installing the service…');
     await pushState();
     const wasLocal = mode === 'local';
     try {
@@ -234,7 +242,7 @@ const LOCAL = {
       await service.install({ dataDir, winsw: winswPath(), execPath: process.execPath, hostScript: hostScript() });
       svc = await service.status();
       useRemote();
-      if (!(await waitConnected(20000))) throw new Error("Service installé mais l'API d'administration ne répond pas (voir data\\service\\logs).");
+      if (!(await waitConnected(20000))) throw new Error(L("Service installé mais l'API d'administration ne répond pas (voir data\\service\\logs).", 'Service installed but the admin API does not respond (see data\\service\\logs).'));
     } catch (e) {
       // Si le service a malgré tout été enregistré, la console se connecte à lui :
       // ne jamais faire tourner deux moteurs sur les mêmes données.
@@ -248,7 +256,7 @@ const LOCAL = {
     }
   },
   'service:uninstall': async () => {
-    busy = 'Désinstallation du service…';
+    busy = L('Désinstallation du service…', 'Uninstalling the service…');
     await pushState();
     try {
       await service.uninstall({ dataDir });

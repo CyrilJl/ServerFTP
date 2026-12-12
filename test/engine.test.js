@@ -140,7 +140,7 @@ test('Quota disque : envoi au-delà de 1 Mo interrompu et fichier partiel suppri
   assert.ok(!fs.existsSync(path.join(tmp, 'bob', 'b.bin')));
   const ev = engine.audit.recent.filter((e) => e.type === 'upload' && e.user === 'bob');
   assert.strictEqual(ev.at(-1).ok, false);
-  assert.match(ev.at(-1).message, /Quota/);
+  assert.match(ev.at(-1).message, /quota/i);
 });
 
 test('Limite de débit : 256 Ko/s respectée', async () => {
@@ -217,7 +217,7 @@ test('Anti-bruteforce : bannissement après 3 échecs', async () => {
   for (let i = 0; i < 3; i++) await assert.rejects(connect('alice', 'mauvais'), (e) => e.code === 530 || e.code === 421);
   assert.ok(engine.security.isBanned('127.0.0.1'));
   await assert.rejects(connect('alice'), (e) => e.code === 421);
-  assert.ok(engine.audit.recent.some((e) => e.type === 'rejected' && /banni/.test(e.message)));
+  assert.ok(engine.audit.recent.some((e) => e.type === 'rejected' && /banni|banned/.test(e.message)));
   engine.security.unban('127.0.0.1');
   const c = await connect('alice');
   c.close();
@@ -229,4 +229,27 @@ test('TLS obligatoire : connexion en clair refusée', async () => {
   const c = await connect('alice', 'secret123', true);
   c.close();
   engine.store.updateSettings({ tlsMode: 'allow' });
+});
+
+test('Langue : réponses FTP en anglais ou en français selon les paramètres', async () => {
+  const before = engine.store.settings.lang;
+  for (const [lang, re] of [['en', /^230 Welcome alice\./], ['fr', /^230 Bienvenue alice\./]]) {
+    engine.store.updateSettings({ lang });
+    const c = await connect('alice');
+    const r = await c.send('NOOP');
+    assert.strictEqual(r.code, 200);
+    c.close();
+    const sock = require('net').connect(PORT, '127.0.0.1');
+    const lines = [];
+    await new Promise((resolve) => {
+      sock.on('data', (d) => {
+        lines.push(...d.toString().split('\r\n').filter(Boolean));
+        if (lines.length === 1) sock.write('USER alice\r\nPASS secret123\r\n');
+        if (lines.some((l) => l.startsWith('230'))) resolve();
+      });
+    });
+    assert.match(lines.find((l) => l.startsWith('230')), re);
+    sock.end('QUIT\r\n');
+  }
+  engine.store.updateSettings({ lang: before });
 });

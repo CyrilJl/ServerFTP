@@ -3,6 +3,8 @@
 Serveur FTP/FTPS pour Windows (Node.js + Electron) avec console d'administration.
 Le moteur FTP est écrit dans le projet, sans bibliothèque FTP tierce, pour garder la main sur chaque commande.
 
+Site : <https://cyriljl.github.io/ServerFTP/> ([English](https://cyriljl.github.io/ServerFTP/en/)).
+
 ![Tableau de bord : débits en temps réel, volume par jour, activité récente](docs/screenshots/dashboard-dark.png)
 
 <table>
@@ -43,6 +45,8 @@ npm run server       # moteur seul, sans interface
 npm test             # tests d'intégration (client FTP réel)
 npm run dist         # installateur NSIS dans dist/
 ```
+
+Site de présentation : dossier `site/` (HTML/CSS statiques, français à la racine, anglais dans `en/`), publié sur GitHub Pages par [pages.yml](.github/workflows/pages.yml) à chaque modification sur `main`. Prérequis, une fois : Settings → Pages → Source : **GitHub Actions**.
 
 Publier une version : pousser un tag `vX.Y.Z`. Le workflow [release.yml](.github/workflows/release.yml) lance les tests sur Windows, construit l'installateur (version prise dans le tag) et l'attache à une release GitHub.
 
@@ -109,6 +113,7 @@ Dossier : `C:\ProgramData\ServerFTP` (version installée), `data\` du projet (d�
 - **Sécurité** : listes blanche/noire IP et CIDR (IPv4/IPv6), IP autorisées par compte, bannissement automatique après N échecs, bannissement manuel, TLS obligatoire possible.
 - **Audit** : connexions, échecs, transferts (chemin, octets, durée, succès/échec et motif), suppressions, renommages, créations, bannissements, imports ; recherche et export CSV.
 - **Temps réel** : sessions, transferts en cours avec progression et débit, déconnexion/bannissement en un clic ; un changement de droits s'applique aux sessions ouvertes.
+- **Langue** : français ou anglais, au choix depuis la barre de titre (par défaut : langue de Windows). Le réglage (`lang` dans `config.json`) s'applique à la console, à la zone de notification, aux réponses FTP et aux nouveaux messages du journal.
 
 ## Limites actuelles
 
@@ -125,7 +130,9 @@ src/engine/   moteur FTP (aucune dépendance à Electron)
   server.js, session.js, vfs.js, store.js, audit.js, security.js, throttle.js, tls.js
 src/service/  host.js : processus du service (moteur + API HTTP locale)
 src/main/     console Electron : main.js, remote.js (client du service), service.js (WinSW, UAC)
-src/ui/       interface (HTML/CSS/JS sans framework)
+src/ui/       interface (HTML/CSS/JS sans framework) ; lang.js : langue de l'interface
+src/i18n.js   langue des messages du moteur, du service et de la console : L(fr, en)
+site/         site GitHub Pages (fr / en)
 build/        icône et script NSIS (arrêt/relance du service lors des mises à jour)
 test/         tests d'intégration
 ```

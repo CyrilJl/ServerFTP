@@ -15,6 +15,7 @@ const path = require('path');
 const { XMLParser } = require('fast-xml-parser');
 const { normalizeVirtualPath } = require('./store');
 const { isValidRule } = require('./security');
+const { L } = require('../i18n');
 
 const ARRAYS = new Set(['user', 'group', 'mount_point']);
 const parser = new XMLParser({
@@ -69,11 +70,11 @@ function convertMounts(list, username, warn) {
     let native = m['@native_path'] || m['@new_native_path'] || '';
     const access = Number(m['@access'] ?? 1);
     const recursive = Number(m['@recursive'] ?? 2);
-    if (access === 2) { warn(`montage ${tvfs} désactivé dans FileZilla : ignoré`); continue; }
-    if (/%<home>/i.test(native)) { warn(`montage ${tvfs} : %<home> (dossier du compte Windows) non géré, ignoré`); continue; }
+    if (access === 2) { warn(L(`montage ${tvfs} désactivé dans FileZilla : ignoré`, `mount ${tvfs} disabled in FileZilla: skipped`)); continue; }
+    if (/%<home>/i.test(native)) { warn(L(`montage ${tvfs} : %<home> (dossier du compte Windows) non géré, ignoré`, `mount ${tvfs}: %<home> (Windows account folder) not supported, skipped`)); continue; }
     if (username === null && /%u/.test(native + tvfs)) continue; // traité au niveau des membres
     native = expand(native, username);
-    if (!native || !path.isAbsolute(native)) { warn(`montage ${tvfs} : chemin local absent ou relatif ("${native}"), ignoré`); continue; }
+    if (!native || !path.isAbsolute(native)) { warn(L(`montage ${tvfs} : chemin local absent ou relatif ("${native}"), ignoré`, `mount ${tvfs}: local path missing or relative ("${native}"), skipped`)); continue; }
     const rw = access === 1;
     const perms = {
       list: true,
@@ -83,8 +84,8 @@ function convertMounts(list, username, warn) {
       rename: rw && recursive >= 1,
       mkdir: rw && recursive === 2,
     };
-    if (rw && recursive === 0) warn(`montage ${tvfs} : droits FileZilla non récursifs, appliqués à tout le dossier`);
-    if (rw && recursive === 1) warn(`montage ${tvfs} : création de sous-dossiers interdite (FileZilla : arborescence non modifiable)`);
+    if (rw && recursive === 0) warn(L(`montage ${tvfs} : droits FileZilla non récursifs, appliqués à tout le dossier`, `mount ${tvfs}: non-recursive FileZilla permissions, applied to the whole folder`));
+    if (rw && recursive === 1) warn(L(`montage ${tvfs} : création de sous-dossiers interdite (FileZilla : arborescence non modifiable)`, `mount ${tvfs}: subfolder creation forbidden (FileZilla: structure not modifiable)`));
     out.push({ virtualPath: normalizeVirtualPath(expand(tvfs, username)), localPath: path.normalize(native), perms, autocreate: (Number(m['@flags']) & 1) === 1 });
   }
   return out;
@@ -100,7 +101,7 @@ function convertRates(r, warn, sessionLimit) {
   const up = kb(r['@inbound']);
   if (down) lim.downKBps = down;
   if (up) lim.upKBps = up;
-  if (kb(r['@session_inbound']) || kb(r['@session_outbound'])) warn('limites de débit par session non reprises (limite par compte appliquée)');
+  if (kb(r['@session_inbound']) || kb(r['@session_outbound'])) warn(L('limites de débit par session non reprises (limite par compte appliquée)', 'per-session rate limits not imported (per-account limit applied)'));
   return lim;
 }
 
@@ -109,7 +110,7 @@ function convertIps(v, warn, label) {
   const ok = [];
   for (const t of tokens) {
     if (isValidRule(t)) ok.push(t);
-    else warn(`${label} : plage "${t}" non reprise (format non géré)`);
+    else warn(L(`${label} : plage "${t}" non reprise (format non géré)`, `${label}: range "${t}" not imported (unsupported format)`));
   }
   return ok;
 }
@@ -128,7 +129,7 @@ function convertPassword(entry) {
 
 function parse(dir) {
   const usersDoc = readXml(path.join(dir, 'users.xml'));
-  if (!usersDoc) throw new Error(`users.xml introuvable dans ${dir}`);
+  if (!usersDoc) throw new Error(L(`users.xml introuvable dans ${dir}`, `users.xml not found in ${dir}`));
   const groupsDoc = readXml(path.join(dir, 'groups.xml'));
   const rawGroups = findList(groupsDoc, 'group');
   const rawUsers = findList(usersDoc, 'user').filter((u) => !String(u['@name'] || '').startsWith('<'));
@@ -144,8 +145,8 @@ function parse(dir) {
       perUserMounts: (g.mount_point || []).filter((m) => /%u/.test((m['@native_path'] || m['@new_native_path'] || '') + (m['@tvfs_path'] || ''))),
       warnings,
     };
-    if (convertIps(g.allowed_ips, () => {}, '').length || text(g.disallowed_ips)) warn('filtres IP de groupe non repris (à définir par utilisateur ou globalement)');
-    if (g2.perUserMounts.length) warn(`${g2.perUserMounts.length} dossier(s) avec %u : copiés dans chaque membre`);
+    if (convertIps(g.allowed_ips, () => {}, '').length || text(g.disallowed_ips)) warn(L('filtres IP de groupe non repris (à définir par utilisateur ou globalement)', 'group IP filters not imported (set them per user or globally)'));
+    if (g2.perUserMounts.length) warn(L(`${g2.perUserMounts.length} dossier(s) avec %u : copiés dans chaque membre`, `${g2.perUserMounts.length} folder(s) with %u: copied into each member`));
     return g2;
   });
 
@@ -161,10 +162,10 @@ function parse(dir) {
       if (g) for (const m of convertMounts(g.perUserMounts, name, warn)) if (!mounts.some((x) => x.virtualPath === m.virtualPath)) mounts.push(m);
     }
     const pw = convertPassword(u);
-    if (pw.kind === 'compte Windows') warn('authentification par compte Windows : définir un mot de passe, compte importé désactivé');
-    else if (pw.kind === 'aucun') warn('aucun mot de passe dans FileZilla : définir un mot de passe, compte importé désactivé');
-    if (text(u.disallowed_ips)) warn('adresses interdites propres au compte non reprises (utiliser la liste noire globale)');
-    if (!/^[\w.@-]{1,64}$/.test(name)) warn('nom incompatible (lettres, chiffres, . _ - @ uniquement) : ne sera pas importé');
+    if (pw.kind === 'compte Windows') warn(L('authentification par compte Windows : définir un mot de passe, compte importé désactivé', 'Windows account authentication: set a password, account imported disabled'));
+    else if (pw.kind === 'aucun') warn(L('aucun mot de passe dans FileZilla : définir un mot de passe, compte importé désactivé', 'no password in FileZilla: set a password, account imported disabled'));
+    if (text(u.disallowed_ips)) warn(L('adresses interdites propres au compte non reprises (utiliser la liste noire globale)', 'per-account denied addresses not imported (use the global deny list)'));
+    if (!/^[\w.@-]{1,64}$/.test(name)) warn(L('nom incompatible (lettres, chiffres, . _ - @ uniquement) : ne sera pas importé', 'incompatible name (letters, digits, . _ - @ only): will not be imported'));
     return {
       name,
       enabled: bool(u['@enabled']) && !!pw.hash,
@@ -172,7 +173,7 @@ function parse(dir) {
       groups: memberOf,
       mounts,
       limits: convertRates(u.rate_limits, warn, u.session_count_limit),
-      allowedIps: convertIps(u.allowed_ips, warn, 'IP autorisées'),
+      allowedIps: convertIps(u.allowed_ips, warn, L('IP autorisées', 'Allowed IPs')),
       passwordKind: pw.kind,
       passwordHash: pw.hash,
       importable: /^[\w.@-]{1,64}$/.test(name),
@@ -268,7 +269,7 @@ function apply(dir, store, options = {}) {
     store.importUser({
       name: u.name,
       enabled: u.enabled,
-      description: u.description || 'Importé de FileZilla Server',
+      description: u.description || L('Importé de FileZilla Server', 'Imported from FileZilla Server'),
       groups: u.groups.map((n) => groupIds.get(n)).filter(Boolean),
       mounts: u.mounts,
       limits: u.limits,

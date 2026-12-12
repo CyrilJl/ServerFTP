@@ -346,3 +346,4 @@ td.actions { text-align: right; white-space: nowrap; }
 }
 .theme-toggle:hover { color: var(--text); background: var(--hover-bg); }
 .theme-toggle svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#lang-toggle { margin-right: 8px; }

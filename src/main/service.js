@@ -3,6 +3,7 @@
 // Les opérations d'installation passent par une invite UAC (PowerShell élevé).
 const fs = require('fs');
 const path = require('path');
+const { L } = require('../i18n');
 const { execFile } = require('child_process');
 
 const NAME = 'ServerFTP';
@@ -29,7 +30,7 @@ async function status() {
 async function userSid() {
   const r = await run('whoami', ['/user', '/fo', 'csv', '/nh']);
   const m = /"(S-1-[\d-]+)"/.exec(r.stdout);
-  if (!m) throw new Error("Impossible de déterminer le SID de l'utilisateur.");
+  if (!m) throw new Error(L("Impossible de déterminer le SID de l'utilisateur.", "Cannot determine the user's SID."));
   return m[1];
 }
 
@@ -77,10 +78,10 @@ async function elevate(dataDir, name, script) {
   const outer = `try { $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','"${psEsc(file)}"'; exit $p.ExitCode } catch { exit 1223 }`;
   const r = await run('powershell.exe', ['-NoProfile', '-Command', outer]);
   fs.rmSync(file, { force: true });
-  if (r.code === 1223) throw new Error("Opération annulée (autorisation administrateur refusée).");
+  if (r.code === 1223) throw new Error(L('Opération annulée (autorisation administrateur refusée).', 'Operation cancelled (administrator permission denied).'));
   if (r.code !== 0) {
     const detail = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n')[0] : r.stderr.trim();
-    throw new Error(`Échec : ${detail || `code ${r.code}`}`);
+    throw new Error(L(`Échec : ${detail || `code ${r.code}`}`, `Failed: ${detail || `code ${r.code}`}`));
   }
 }
 

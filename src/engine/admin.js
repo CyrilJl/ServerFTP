@@ -6,10 +6,11 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { isValidRule } = require('./security');
 const fzImport = require('./fzimport');
+const { L } = require('../i18n');
 
 function checkRules(list, label) {
   const bad = (list || []).filter((r) => !isValidRule(r));
-  if (bad.length) throw new Error(`${label} : entrée(s) invalide(s) ${bad.join(', ')}`);
+  if (bad.length) throw new Error(L(`${label} : entrée(s) invalide(s) ${bad.join(', ')}`, `${label}: invalid entry(ies) ${bad.join(', ')}`));
 }
 
 class AdminApi extends EventEmitter {
@@ -52,10 +53,10 @@ class AdminApi extends EventEmitter {
       'settings:save': (patch) => {
         const p = { ...patch };
         for (const k of ['port', 'pasvMin', 'pasvMax', 'idleTimeoutSec', 'maxSessions', 'logRetentionDays', 'adminPort']) if (k in p) p[k] = Number(p[k]);
-        if ('port' in p && !(p.port >= 1 && p.port <= 65535)) throw new Error('Port invalide.');
+        if ('port' in p && !(p.port >= 1 && p.port <= 65535)) throw new Error(L('Port invalide.', 'Invalid port.'));
         const pmin = p.pasvMin ?? store.settings.pasvMin;
         const pmax = p.pasvMax ?? store.settings.pasvMax;
-        if (!(pmin >= 1024 && pmax <= 65535 && pmin <= pmax)) throw new Error('Plage de ports passifs invalide (1024-65535).');
+        if (!(pmin >= 1024 && pmax <= 65535 && pmin <= pmax)) throw new Error(L('Plage de ports passifs invalide (1024-65535).', 'Invalid passive port range (1024-65535).'));
         const before = store.settings;
         const restart = ['host', 'port', 'tlsMode', 'certFile', 'keyFile'].some((k) => k in p && p[k] !== before[k]);
         store.updateSettings(p);
@@ -63,22 +64,22 @@ class AdminApi extends EventEmitter {
       },
 
       'security:save': (patch) => {
-        checkRules(patch.allowList, 'Liste blanche');
-        checkRules(patch.denyList, 'Liste noire');
+        checkRules(patch.allowList, L('Liste blanche', 'Allow list'));
+        checkRules(patch.denyList, L('Liste noire', 'Deny list'));
         return store.updateSecurity(patch);
       },
 
       'users:save': (u) => {
-        for (const ip of u.allowedIps || []) if (!isValidRule(ip)) throw new Error(`IP autorisée invalide : ${ip}`);
+        for (const ip of u.allowedIps || []) if (!isValidRule(ip)) throw new Error(L(`IP autorisée invalide : ${ip}`, `Invalid allowed IP: ${ip}`));
         return store.saveUser(u);
       },
-      'users:delete': (id) => { server.kickUser(id, 'Compte supprimé.'); store.deleteUser(id); },
-      'users:kick': (id) => server.kickUser(id, "Déconnecté par l'administrateur."),
+      'users:delete': (id) => { server.kickUser(id, L('Compte supprimé.', 'Account deleted.')); store.deleteUser(id); },
+      'users:kick': (id) => server.kickUser(id, L("Déconnecté par l'administrateur.", 'Disconnected by the administrator.')),
       'users:disk': (id) => server.diskUsageFor(id),
       'groups:save': (g) => store.saveGroup(g),
       'groups:delete': (id) => store.deleteGroup(id),
 
-      'bans:add': (ip, minutes, reason) => security.ban(ip, Number(minutes) || 0, reason || 'manuel'),
+      'bans:add': (ip, minutes, reason) => security.ban(ip, Number(minutes) || 0, reason || L('manuel', 'manual')),
       'bans:remove': (ip) => security.unban(ip),
       'sessions:kick': (id) => server.kick(id),
 
@@ -102,8 +103,8 @@ class AdminApi extends EventEmitter {
       'import:preview': (dir) => fzImport.preview(dir, store),
       'import:apply': (dir, options) => {
         const r = fzImport.apply(dir, store, options);
-        const net = r.networkChanged.length ? `, réseau : ${r.networkChanged.join(', ')}` : '';
-        audit.log({ type: 'import', message: `FileZilla : ${r.users} utilisateur(s), ${r.groups} groupe(s)${net}` });
+        const net = r.networkChanged.length ? L(`, réseau : ${r.networkChanged.join(', ')}`, `, network: ${r.networkChanged.join(', ')}`) : '';
+        audit.log({ type: 'import', message: L(`FileZilla : ${r.users} utilisateur(s), ${r.groups} groupe(s)${net}`, `FileZilla: ${r.users} user(s), ${r.groups} group(s)${net}`) });
         // Ports passifs et IP publique s'appliquent aux prochaines connexions ; le port d'écoute
         // demande un redémarrage du serveur (laissé à l'administrateur : il ferme les sessions).
         return { ...r, restartNeeded: r.networkChanged.includes('port') && server.running };
@@ -113,7 +114,7 @@ class AdminApi extends EventEmitter {
 
   async call(method, args = []) {
     const fn = this.methods[method];
-    if (!fn) throw new Error(`Méthode inconnue : ${method}`);
+    if (!fn) throw new Error(L(`Méthode inconnue : ${method}`, `Unknown method: ${method}`));
     return fn(...args);
   }
 }

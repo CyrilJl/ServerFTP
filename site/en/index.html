@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServerFTP — FTP/FTPS server for Windows</title>
+  <meta name="description" content="Open-source FTP/FTPS server for Windows with an administration console: accounts, virtual folders, quotas, audit log, Windows service, FileZilla Server import.">
+  <link rel="alternate" hreflang="fr" href="../">
+  <link rel="alternate" hreflang="en" href="./">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="./"><img src="../assets/logo.svg" alt="" width="28" height="28">ServerFTP</a>
+    <nav class="links">
+      <a href="#features">Features</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/CyrilJl/ServerFTP">GitHub</a>
+    </nav>
+    <div class="lang"><a href="../" data-lang="fr" hreflang="fr">FR</a><span>EN</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <span class="eyebrow"><i></i>Open source · MIT license</span>
+    <h1>An FTP server for Windows,<br><em>no black box.</em></h1>
+    <p class="lead">An FTP/FTPS engine written in the project, and an administration console for accounts, folders, quotas and the audit log. Installs as a Windows service and takes over a FileZilla Server configuration.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/CyrilJl/ServerFTP/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>Download for Windows</a>
+      <a class="btn" href="https://github.com/CyrilJl/ServerFTP"><svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Source code</a>
+    </div>
+    <p class="meta">x64 installer · English or French interface</p>
+    <div class="shot"><img src="../assets/shots/en/dashboard.png" alt="Dashboard: live throughput, daily volume, recent activity" width="2309" height="1507"></div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="kicker">Features</div>
+      <h2>Everything needed to share folders, nothing more.</h2>
+      <p class="sub">Every FTP command is handled by the project's own code, with no third-party FTP library.</p>
+      <div class="features">
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><path d="M2 12h3l3-8 4 16 3-8h7"/></svg>
+          <h3>Full protocol</h3>
+          <p>RFC 959, explicit FTPS (AUTH TLS, PROT P), EPSV/EPRT, MLSD/MLST, resume (REST), UTF-8.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <h3>Virtual folders</h3>
+          <p>Each account sees its own mounts with 6 separate permissions. <code>..</code> paths, NTFS streams, reserved names and outbound links are blocked.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+          <h3>Groups and limits</h3>
+          <p>Disk quota, daily volume, upload/download rate, concurrent sessions, time windows. A user's settings override their group's.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+          <h3>Security</h3>
+          <p>Allow and deny lists (IP, CIDR, IPv6), allowed IPs per account, ban after N failures, optional mandatory TLS.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+          <h3>Audit log</h3>
+          <p>Connections, transfers (bytes, duration, failure reason), deletions, renames. Search by criteria, CSV export.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <h3>Real time</h3>
+          <p>Open sessions, current transfers with progress and rate. Disconnect or ban in one click.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/></svg>
+          <h3>Windows service</h3>
+          <p>Starts with the machine, without a logged-in session. The console becomes a client of the local, token-protected API.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+          <h3>FileZilla Server import</h3>
+          <p>Accounts, groups, mounts, password hashes and network settings, with a preview before importing.</p>
+        </div>
+        <div class="feature">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          <h3>English or French</h3>
+          <p>Interface, FTP replies and log messages in the chosen language. Light or dark theme.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screenshots">
+    <div class="wrap">
+      <div class="kicker">Screenshots</div>
+      <h2>One console, five views.</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true">Dashboard</button>
+        <button role="tab" aria-selected="false">Sessions</button>
+        <button role="tab" aria-selected="false">Users</button>
+        <button role="tab" aria-selected="false">Security</button>
+        <button role="tab" aria-selected="false">Log</button>
+      </div>
+      <div class="gallery">
+        <figure class="on"><img src="../assets/shots/en/dashboard.png" alt="Dashboard" loading="lazy" width="2309" height="1507"><figcaption>Live throughput, 30-day volume, recent activity, most active users.</figcaption></figure>
+        <figure><img src="../assets/shots/en/sessions.png" alt="Sessions" loading="lazy" width="2309" height="1507"><figcaption>Open connections, encryption, current transfers; disconnect or ban in one click.</figcaption></figure>
+        <figure><img src="../assets/shots/en/users.png" alt="Users" loading="lazy" width="2309" height="1507"><figcaption>Groups, folders, quotas, rates, time windows, today's usage.</figcaption></figure>
+        <figure><img src="../assets/shots/en/security.png" alt="Security" loading="lazy" width="2309" height="1507"><figcaption>Allow and deny lists, brute-force protection, banned addresses.</figcaption></figure>
+        <figure><img src="../assets/shots/en/logs.png" alt="Audit log" loading="lazy" width="2309" height="1507"><figcaption>Every connection, transfer and operation, filterable and exportable to CSV.</figcaption></figure>
+      </div>
+      <p class="note">Screenshots taken with demo accounts and traffic.</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="kicker">Install</div>
+      <h2>Up and running in minutes.</h2>
+      <div class="steps">
+        <div class="step"><h3>Download</h3><p>Get <code>ServerFTP Setup X.Y.Z.exe</code> from the <a href="https://github.com/CyrilJl/ServerFTP/releases/latest"><u>releases</u></a> and run it.</p></div>
+        <div class="step"><h3>Create accounts</h3><p>Users → New user, or Import from FileZilla to take over an existing configuration.</p></div>
+        <div class="step"><h3>Run as a service</h3><p>Settings → Install as a Windows service. The server then starts with the machine.</p></div>
+      </div>
+      <p class="note">The installer is not signed: Windows SmartScreen shows a warning ("More info" → "Run anyway"). Open the control port and the passive port range (50000-50100 by default) in the firewall; behind a router, enter the public IP in Settings.</p>
+      <pre><span class="c"># Replacing FileZilla Server: stop it to free port 21 (administrator PowerShell)</span>
+Stop-Service filezilla-server; Set-Service filezilla-server -StartupType Disabled</pre>
+
+      <table class="spec">
+        <tr><th>Engine</th><td>Node.js, no third-party FTP library</td></tr>
+        <tr><th>Console</th><td>Electron, framework-free HTML/CSS/JS</td></tr>
+        <tr><th>Service</th><td>WinSW, SYSTEM account; admin API on <code>127.0.0.1:14021</code>, token-protected</td></tr>
+        <tr><th>Data</th><td><code>C:\ProgramData\ServerFTP</code>: JSON configuration, daily JSONL log</td></tr>
+        <tr><th>Not supported</th><td>Implicit FTPS (port 990), SFTP</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>ServerFTP · MIT license</span>
+    <a href="https://github.com/CyrilJl/ServerFTP">GitHub</a>
+    <a href="https://github.com/CyrilJl/ServerFTP/releases">Releases</a>
+    <a class="sp" href="../" data-lang="fr" hreflang="fr">Version française</a>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

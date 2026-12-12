@@ -2,6 +2,7 @@
 // Filtrage IP (listes blanche/noire en CIDR), anti-bruteforce et bannissements.
 const fs = require('fs');
 const path = require('path');
+const { L } = require('../i18n');
 const net = require('net');
 const { EventEmitter } = require('events');
 
@@ -89,16 +90,16 @@ class Security extends EventEmitter {
   check(ip) {
     ip = normalizeIp(ip);
     const ban = this.isBanned(ip);
-    if (ban) return { ok: false, reason: `banni (${ban.reason || 'manuel'})` };
+    if (ban) return { ok: false, reason: L(`banni (${ban.reason || 'manuel'})`, `banned (${ban.reason || 'manual'})`) };
     const sec = this.store.security;
-    if (sec.denyList.some((r) => matchRule(ip, r))) return { ok: false, reason: 'liste noire' };
-    if (sec.allowList.length && !sec.allowList.some((r) => matchRule(ip, r))) return { ok: false, reason: 'hors liste blanche' };
+    if (sec.denyList.some((r) => matchRule(ip, r))) return { ok: false, reason: L('liste noire', 'deny list') };
+    if (sec.allowList.length && !sec.allowList.some((r) => matchRule(ip, r))) return { ok: false, reason: L('hors liste blanche', 'not in allow list') };
     return { ok: true };
   }
 
-  ban(ip, minutes, reason = 'manuel') {
+  ban(ip, minutes, reason = L('manuel', 'manual')) {
     ip = normalizeIp(ip);
-    if (!isValidRule(ip)) throw new Error('Adresse IP ou CIDR invalide.');
+    if (!isValidRule(ip)) throw new Error(L('Adresse IP ou CIDR invalide.', 'Invalid IP address or CIDR.'));
     this.bans = this.bans.filter((b) => b.ip !== ip);
     const entry = {
       ip,
@@ -108,7 +109,7 @@ class Security extends EventEmitter {
     };
     this.bans.push(entry);
     this._save();
-    this.audit.log({ type: 'ban', ip, message: `${reason}${minutes ? ` (${minutes} min)` : ' (permanent)'}` });
+    this.audit.log({ type: 'ban', ip, message: `${reason}${minutes ? ` (${minutes} min)` : L(' (permanent)', ' (permanent)')}` });
     this.emit('banned', entry);
     return entry;
   }
@@ -132,7 +133,7 @@ class Security extends EventEmitter {
     this.failures.set(ip, list);
     if (list.length >= bf.maxFailures) {
       this.failures.delete(ip);
-      this.ban(ip, bf.banMin, `${list.length} échecs de connexion`);
+      this.ban(ip, bf.banMin, L(`${list.length} échecs de connexion`, `${list.length} failed logins`));
       return true;
     }
     return false;
