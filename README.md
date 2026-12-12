@@ -113,3 +113,8 @@ test/         tests d'intégration
 ```
 
 Variable de test : `SERVERFTP_REMOTE=1` force la console en mode service (connexion à un `host.js` lancé à la main).
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).
+

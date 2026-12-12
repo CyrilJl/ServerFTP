@@ -11,7 +11,7 @@
     "dist": "node scripts/make-icon.js && electron-builder --win nsis --publish never"
   },
   "author": "ServerFTP",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
