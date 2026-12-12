@@ -1,0 +1,113 @@
+'use strict';
+// Système de fichiers virtuel : chaque utilisateur voit une arborescence composée de
+// "montages" (chemin virtuel -> dossier local) avec des permissions par montage.
+const fs = require('fs');
+const path = require('path');
+
+class FtpError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$)(\..*)?$/i;
+
+function inside(base, target) {
+  const rel = path.relative(base, target);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+class VFS {
+  constructor(mounts) {
+    this.mounts = mounts
+      // Chemin local absolu obligatoire : un chemin relatif serait résolu dans le dossier
+      // de travail du processus (ex. dossier du service).
+      .filter((m) => m.localPath && path.isAbsolute(m.localPath))
+      .map((m) => ({ ...m, localPath: path.resolve(m.localPath) }))
+      .sort((a, b) => b.virtualPath.length - a.virtualPath.length);
+    this._realRoots = new Map();
+  }
+
+  // Chemin virtuel absolu normalisé, avec validation des noms.
+  abs(cwd, p) {
+    const raw = String(p === undefined || p === '' ? '.' : p).replace(/\\/g, '/');
+    const v = path.posix.resolve(cwd, raw);
+    for (const seg of v.split('/')) {
+      if (!seg) continue;
+      if (/[\0:<>"|?*]/.test(seg) || RESERVED.test(seg) || /[. ]$/.test(seg)) {
+        throw new FtpError(553, `Nom de fichier non autorisé : ${seg}`);
+      }
+    }
+    return v;
+  }
+
+  find(vpath) {
+    for (const m of this.mounts) {
+      if (m.virtualPath === '/' || vpath === m.virtualPath || vpath.startsWith(m.virtualPath + '/')) {
+        const rel = m.virtualPath === '/' ? vpath : vpath.slice(m.virtualPath.length);
+        const local = path.join(m.localPath, ...rel.split('/').filter(Boolean));
+        if (!inside(m.localPath, local)) return null;
+        return { mount: m, local, isRoot: vpath === m.virtualPath };
+      }
+    }
+    return null;
+  }
+
+  // Noms des montages situés directement sous vpath (pour les afficher comme dossiers).
+  childMounts(vpath) {
+    const prefix = vpath === '/' ? '/' : vpath + '/';
+    const names = new Set();
+    for (const m of this.mounts) {
+      if (m.virtualPath !== '/' && m.virtualPath.startsWith(prefix)) {
+        names.add(m.virtualPath.slice(prefix.length).split('/')[0]);
+      }
+    }
+    return [...names];
+  }
+
+  isVirtualDir(vpath) {
+    return !this.find(vpath) && (vpath === '/' || this.childMounts(vpath).length > 0);
+  }
+
+  can(vpath, perm) {
+    const r = this.find(vpath);
+    return !!(r && r.mount.perms[perm]);
+  }
+
+  async _realRoot(m) {
+    if (!this._realRoots.has(m.localPath)) {
+      try {
+        this._realRoots.set(m.localPath, await fs.promises.realpath(m.localPath));
+      } catch {
+        throw new FtpError(550, `Dossier du montage ${m.virtualPath} introuvable sur le serveur.`);
+      }
+    }
+    return this._realRoots.get(m.localPath);
+  }
+
+  // Résout vers un chemin local en vérifiant la permission et l'absence d'évasion
+  // par lien symbolique/jonction.
+  async resolve(vpath, perm) {
+    const r = this.find(vpath);
+    if (!r) throw new FtpError(550, 'Accès refusé.');
+    if (perm && !r.mount.perms[perm]) throw new FtpError(550, `Permission refusée (${perm}).`);
+    const root = await this._realRoot(r.mount);
+    let probe = r.local;
+    for (;;) {
+      try {
+        const real = await fs.promises.realpath(probe);
+        if (!inside(root, real)) throw new FtpError(550, 'Accès refusé (lien hors du montage).');
+        break;
+      } catch (e) {
+        if (e instanceof FtpError) throw e;
+        const parent = path.dirname(probe);
+        if (parent === probe) break;
+        probe = parent;
+      }
+    }
+    return r;
+  }
+}
+
+module.exports = { VFS, FtpError, inside };

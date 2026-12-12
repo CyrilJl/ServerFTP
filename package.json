@@ -1,0 +1,75 @@
+{
+  "name": "serverftp",
+  "version": "1.0.5",
+  "description": "Serveur FTP/FTPS pour Windows avec console d'administration",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "server": "node src/cli.js",
+    "test": "node --test test/",
+    "icon": "node scripts/make-icon.js",
+    "dist": "node scripts/make-icon.js && electron-builder --win nsis --publish never"
+  },
+  "author": "ServerFTP",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1",
+    "selfsigned": "^5.5.0"
+  },
+  "devDependencies": {
+    "basic-ftp": "^6.2.6",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "node-windows": "^1.0.0-beta.8"
+  },
+  "build": {
+    "appId": "fr.serverftp.app",
+    "productName": "ServerFTP",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asar": false,
+    "extraResources": [
+      {
+        "from": "node_modules/node-windows/bin/winsw/winsw.exe",
+        "to": "winsw.exe"
+      },
+      {
+        "from": "node_modules/node-windows/bin/winsw/winsw.exe.config",
+        "to": "winsw.exe.config"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ServerFTP",
+      "include": "build/installer.nsh",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CyrilJl/ServerFTP.git"
+  }
+}

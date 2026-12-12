@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>ServerFTP</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="titlebar"><span class="titlebar-name">ServerFTP</span><span class="titlebar-sep">/</span><span id="page-title"></span></div>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo"><svg viewBox="0 0 24 24"><path d="M8 19V6m0 0-4 4m4-4 4 4M16 5v13m0 0 4-4m-4 4-4-4"/></svg></div>
+      <div><div class="brand-name">ServerFTP</div><div class="brand-sub">Console d'administration</div></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="sidebar-foot" id="server-pill"></div>
+  </aside>
+  <main id="content"></main>
+  <div id="modal-root"></div>
+  <div id="toasts"></div>
+  <script src="app.js"></script>
+</body>
+</html>

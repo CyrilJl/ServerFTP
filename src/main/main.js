@@ -1,0 +1,318 @@
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, shell } = require('electron');
+const { createEngine } = require('../engine');
+const { AdminApi } = require('../engine/admin');
+const { Audit } = require('../engine/audit');
+const fzimport = require('../engine/fzimport');
+const { RemoteAdmin } = require('./remote');
+const service = require('./service');
+const { drawIcon } = require('./icon');
+
+// Même dossier de données pour l'application et le service.
+const dataDir = process.env.FTPSERVER_DATA
+  ? path.resolve(process.env.FTPSERVER_DATA)
+  : app.isPackaged
+    ? path.join(process.env.ProgramData || 'C:\\ProgramData', 'ServerFTP')
+    : path.join(__dirname, '..', '..', 'data');
+fs.mkdirSync(dataDir, { recursive: true });
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  process.exit(0);
+}
+
+let win = null;
+let tray = null;
+let quitting = false;
+
+// Backend : AdminApi en mémoire (mode local) ou RemoteAdmin (mode service)
+let mode = 'local';
+let backend = null;
+let engine = null;
+let svc = { installed: false, state: 'absent' };
+let busy = null; // opération de service en cours (texte affiché)
+
+const winswPath = () => (app.isPackaged
+  ? path.join(process.resourcesPath, 'winsw.exe')
+  : path.join(__dirname, '..', '..', 'node_modules', 'node-windows', 'bin', 'winsw', 'winsw.exe'));
+const hostScript = () => path.join(app.getAppPath(), 'src', 'service', 'host.js');
+
+function makeIcon(size) {
+  return nativeImage.createFromBitmap(drawIcon(size, 'bgra'), { width: size, height: size });
+}
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+// Lancement à l'ouverture de session : icône dans la zone de notification, sans fenêtre.
+const LOGIN_ARGS = ['--hidden'];
+const startHidden = process.argv.includes('--hidden');
+
+function loginItemEnabled() {
+  return app.isPackaged && app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin;
+}
+
+function setLoginItem(enabled) {
+  if (!app.isPackaged) throw new Error("Disponible uniquement dans la version installée.");
+  app.setLoginItemSettings({ openAtLogin: !!enabled, args: LOGIN_ARGS });
+  return loginItemEnabled();
+}
+
+// Premier lancement de la version installée : activé par défaut (une seule fois, l'utilisateur
+// peut ensuite le désactiver dans Paramètres).
+function initLoginItem() {
+  if (!app.isPackaged) return;
+  const flag = path.join(app.getPath('userData'), 'login-item-initialized');
+  if (fs.existsSync(flag)) return;
+  setLoginItem(true);
+  fs.writeFileSync(flag, new Date().toISOString());
+}
+
+function appInfo() {
+  return { mode, service: svc, connected: mode === 'local' || (backend && backend.connected), busy, dataDir, packaged: app.isPackaged, loginItem: loginItemEnabled() };
+}
+
+async function fullState() {
+  if (mode === 'service' && !backend.connected) return { offline: true, app: appInfo() };
+  const st = await backend.call('state');
+  return { ...st, app: appInfo() };
+}
+
+async function pushState() {
+  try { send('state', await fullState()); } catch { send('state', { offline: true, app: appInfo() }); }
+  updateTray();
+}
+
+function wire(src) {
+  src.on('tick', (t) => send('tick', t));
+  src.on('audit', (e) => send('audit', e));
+  src.on('state', (st) => { send('state', { ...st, app: appInfo() }); updateTray(); });
+  src.on('connected', () => pushState());
+  src.on('disconnected', () => pushState());
+}
+
+async function useLocal() {
+  engine = createEngine(dataDir);
+  backend = new AdminApi(engine, { version: app.getVersion() });
+  backend.connected = true;
+  wire(backend);
+  mode = 'local';
+  if (engine.store.settings.autostart) {
+    engine.server.start().catch((e) => send('toast', { kind: 'error', text: `Démarrage impossible : ${e.message}` }));
+  }
+}
+
+async function stopLocal() {
+  if (!engine) return;
+  backend.removeAllListeners();
+  await engine.server.close().catch(() => {});
+  engine.audit.close();
+  engine = null;
+}
+
+function useRemote() {
+  backend = new RemoteAdmin(dataDir);
+  wire(backend);
+  mode = 'service';
+  backend.connect();
+}
+
+function waitConnected(ms) {
+  return new Promise((resolve) => {
+    if (backend.connected) return resolve(true);
+    const t = setTimeout(() => resolve(false), ms);
+    backend.once('connected', () => { clearTimeout(t); resolve(true); });
+  });
+}
+
+async function refreshService() {
+  const before = JSON.stringify(svc);
+  svc = await service.status();
+  if (JSON.stringify(svc) !== before) pushState();
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1320,
+    height: 860,
+    minWidth: 1024,
+    minHeight: 680,
+    backgroundColor: '#111316',
+    title: 'ServerFTP',
+    icon: makeIcon(64),
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#111316', symbolColor: '#c9ced6', height: 40 },
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'));
+  win.once('ready-to-show', () => { if (!startHidden) win.show(); });
+  win.on('close', (e) => {
+    // Fermer la fenêtre la cache (icône dans la zone de notification). En mode application,
+    // le réglage "minimizeToTray" désactivé fait quitter, ce qui arrête le serveur.
+    const hide = mode === 'service' || (engine && engine.store.settings.minimizeToTray);
+    if (!quitting && hide) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+
+async function updateTray() {
+  if (!tray) return;
+  let running = false;
+  try { running = backend && backend.connected ? (await backend.call('state')).status.running : false; } catch { /* hors ligne */ }
+  const where = mode === 'service' ? 'service Windows' : 'application';
+  tray.setToolTip(`ServerFTP — ${running ? 'en marche' : 'arrêté'} (${where})`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Ouvrir ServerFTP', click: () => { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); } },
+    { type: 'separator' },
+    running
+      ? { label: 'Arrêter le serveur FTP', click: () => backend.call('server:stop') }
+      : { label: 'Démarrer le serveur FTP', enabled: !!(backend && backend.connected), click: () => backend.call('server:start').catch((e) => dialog.showErrorBox('ServerFTP', e.message)) },
+    { type: 'separator' },
+    { label: mode === 'service' ? 'Quitter la console (le service continue)' : 'Quitter (arrête le serveur)', click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+
+// ---------------------------------------------------------------- IPC
+const LOCAL = {
+  state: () => fullState(),
+
+  'dialog:folder': async () => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled ? null : r.filePaths[0];
+  },
+  'dialog:file': async () => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PEM', extensions: ['pem', 'crt', 'key', 'cer'] }] });
+    return r.canceled ? null : r.filePaths[0];
+  },
+  'open:dataDir': () => shell.openPath(dataDir),
+  'app:setLoginItem': async (enabled) => { const v = setLoginItem(enabled); await pushState(); return v; },
+
+  'audit:export': async (q) => {
+    const rows = await backend.call('audit:query', [{ ...q, limit: 50000 }]);
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Exporter le journal',
+      defaultPath: `journal-ftp-${q.from || ''}_${q.to || ''}.csv`,
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    });
+    if (r.canceled) return null;
+    fs.writeFileSync(r.filePath, Audit.toCsv(rows));
+    return { file: r.filePath, count: rows.length };
+  },
+
+  // ----- Service Windows
+  'service:status': async () => { await refreshService(); return svc; },
+  'service:install': async () => {
+    busy = 'Installation du service…';
+    await pushState();
+    const wasLocal = mode === 'local';
+    try {
+      if (wasLocal) await stopLocal(); // libère le port FTP avant le démarrage du service
+      await service.install({ dataDir, winsw: winswPath(), execPath: process.execPath, hostScript: hostScript() });
+      svc = await service.status();
+      useRemote();
+      if (!(await waitConnected(20000))) throw new Error("Service installé mais l'API d'administration ne répond pas (voir data\\service\\logs).");
+    } catch (e) {
+      // Si le service a malgré tout été enregistré, la console se connecte à lui :
+      // ne jamais faire tourner deux moteurs sur les mêmes données.
+      svc = await service.status();
+      if (svc.installed) { if (mode !== 'service') useRemote(); } else if (!engine) await useLocal();
+      throw e;
+    } finally {
+      busy = null;
+      await refreshService();
+      await pushState();
+    }
+  },
+  'service:uninstall': async () => {
+    busy = 'Désinstallation du service…';
+    await pushState();
+    try {
+      await service.uninstall({ dataDir });
+      if (backend && backend.close) backend.close();
+      await useLocal();
+    } finally {
+      busy = null;
+      await refreshService();
+      await pushState();
+    }
+  },
+  'service:start': async () => { await service.control('start', dataDir); await refreshService(); },
+  'service:stop': async () => { await service.control('stop', dataDir); await refreshService(); },
+
+  // ----- Import FileZilla
+  'import:copyElevated': async () => {
+    const target = path.join(dataDir, 'fz-import');
+    await service.copyFileZillaConfig({ dataDir, source: fzimport.defaultDir(), target });
+    return target;
+  },
+  'import:cleanup': () => fs.rmSync(path.join(dataDir, 'fz-import'), { recursive: true, force: true }),
+};
+
+function registerIpc() {
+  ipcMain.handle('rpc', async (_e, method, args) => {
+    try {
+      const fn = LOCAL[method];
+      const data = fn ? await fn(...(args || [])) : await backend.call(method, args || []);
+      return { ok: true, data };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  });
+}
+
+app.whenReady().then(async () => {
+  app.setAppUserModelId('ServerFTP');
+  registerIpc();
+  try { initLoginItem(); } catch { /* non bloquant */ }
+  svc = await service.status();
+  // SERVERFTP_REMOTE=1 : se connecter à un hôte lancé à la main (tests, sans service installé)
+  if (svc.installed || process.env.SERVERFTP_REMOTE) useRemote(); else await useLocal();
+  createWindow();
+  tray = new Tray(makeIcon(16));
+  tray.on('double-click', () => { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); });
+  updateTray();
+  setInterval(() => { refreshService(); }, 5000);
+  if (process.env.SERVERFTP_SCREENSHOTS) runScreenshots(process.env.SERVERFTP_SCREENSHOTS);
+});
+
+app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { if (quitting) app.quit(); });
+app.on('will-quit', async (e) => {
+  if (app._cleaned) return;
+  e.preventDefault();
+  app._cleaned = true;
+  if (mode === 'local') await stopLocal();
+  else if (backend) backend.close();
+  if (tray) tray.destroy();
+  app.exit(0); // un second app.quit() est ignoré une fois will-quit annulé
+});
+
+// Mode vérification : capture chaque page puis quitte.
+async function runScreenshots(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(Number(process.env.SERVERFTP_SCREENSHOT_DELAY || 6000));
+  const pages = (process.env.SERVERFTP_PAGES || 'dashboard,sessions,users,user-edit,groups,security,logs,settings').split(',');
+  for (const p of pages) {
+    await win.webContents.executeJavaScript(`window.__nav(${JSON.stringify(p)})`);
+    await wait(1500);
+    const img = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(dir, `${p}.png`), img.toPNG());
+  }
+  quitting = true;
+  app.quit();
+}
