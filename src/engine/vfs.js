@@ -18,6 +18,20 @@ function inside(base, target) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
+// stat de plusieurs chemins en parallèle (au plus `limit` à la fois) ; null si inaccessible.
+async function statAll(paths, limit = 64) {
+  const out = new Array(paths.length).fill(null);
+  let next = 0;
+  const worker = async () => {
+    while (next < paths.length) {
+      const i = next++;
+      try { out[i] = await fs.promises.stat(paths[i]); } catch { /* inaccessible */ }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, paths.length) }, worker));
+  return out;
+}
+
 class VFS {
   constructor(mounts) {
     this.mounts = mounts
@@ -110,4 +124,4 @@ class VFS {
   }
 }
 
-module.exports = { VFS, FtpError, inside };
+module.exports = { VFS, FtpError, inside, statAll };

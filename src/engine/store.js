@@ -3,7 +3,11 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { promisify } = require('util');
 const { EventEmitter } = require('events');
+
+const scryptAsync = promisify(crypto.scrypt);
+const pbkdf2Async = promisify(crypto.pbkdf2);
 
 const PERM_KEYS = ['list', 'read', 'write', 'delete', 'rename', 'mkdir'];
 
@@ -55,7 +59,8 @@ function hashPassword(password) {
 
 // Formats acceptés : scrypt (natif) et empreintes importées de FileZilla Server
 // (fzpbkdf2 = PBKDF2-HMAC-SHA256, fzsha512 = SHA512(mdp || sel), fzmd5 = MD5(mdp)).
-function verifyPassword(password, stored) {
+// Asynchrone : scrypt/PBKDF2 prennent ~40 ms et bloqueraient tous les transferts en cours.
+async function verifyPassword(password, stored) {
   if (!stored || typeof stored !== 'string') return false;
   const parts = stored.split('$');
   const pw = Buffer.from(String(password), 'utf8');
@@ -64,13 +69,13 @@ function verifyPassword(password, stored) {
     case 'scrypt': {
       const [, n, saltB64, hashB64] = parts;
       const expected = Buffer.from(hashB64, 'base64');
-      return eq(expected, crypto.scryptSync(pw, Buffer.from(saltB64, 'base64'), expected.length, { N: Number(n), r: 8, p: 1 }));
+      return eq(expected, await scryptAsync(pw, Buffer.from(saltB64, 'base64'), expected.length, { N: Number(n), r: 8, p: 1 }));
     }
     case 'fzpbkdf2': {
       const [, iter, saltB64, hashB64] = parts;
       if (!(Number(iter) >= 100000)) return false; // même règle que FileZilla Server
       const expected = Buffer.from(hashB64, 'base64');
-      return eq(expected, crypto.pbkdf2Sync(pw, Buffer.from(saltB64, 'base64'), Number(iter), expected.length, 'sha256'));
+      return eq(expected, await pbkdf2Async(pw, Buffer.from(saltB64, 'base64'), Number(iter), expected.length, 'sha256'));
     }
     case 'fzsha512': {
       const [, saltB64, hashB64] = parts;

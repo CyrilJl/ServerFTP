@@ -5,7 +5,7 @@ const path = require('path');
 const net = require('net');
 const { EventEmitter } = require('events');
 const { FtpSession, withinHours } = require('./session');
-const { FtpError } = require('./vfs');
+const { FtpError, statAll } = require('./vfs');
 const { loadTls } = require('./tls');
 const { normalizeIp } = require('./security');
 
@@ -18,13 +18,13 @@ async function dirSize(dir) {
     const d = stack.pop();
     let entries;
     try { entries = await fs.promises.readdir(d, { withFileTypes: true }); } catch { continue; }
+    const files = [];
     for (const e of entries) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) stack.push(p);
-      else if (e.isFile()) {
-        try { total += (await fs.promises.stat(p)).size; } catch { /* ignore */ }
-      }
+      else if (e.isFile()) files.push(p);
     }
+    for (const st of await statAll(files)) if (st) total += st.size;
   }
   return total;
 }

@@ -6,13 +6,14 @@ const path = require('path');
 const net = require('net');
 const tls = require('tls');
 const { pipeline } = require('stream/promises');
-const { VFS, FtpError } = require('./vfs');
+const { VFS, FtpError, statAll } = require('./vfs');
 const { Throttle } = require('./throttle');
 const { unixLine, mlsxLine, mlsxTime } = require('./listing');
 const { verifyPassword, needsRehash } = require('./store');
 const { matchRule, normalizeIp } = require('./security');
 
 const MB = 1024 * 1024;
+const IO_BUF = MB; // tampon des flux fichier (défauts Node : 64 Ko en lecture, 16 Ko en écriture)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let nextId = 1;
 
@@ -213,10 +214,13 @@ class FtpSession {
     const name = this.pendingUser;
     this.pendingUser = null;
     const u = this.store.findUserByName(name);
-    if (!u || !verifyPassword(arg, u.passwordHash)) {
+    const valid = !!u && (await verifyPassword(arg, u.passwordHash));
+    if (this.closed) return;
+    if (!valid) {
       return this._loginFailed(name, u ? 'mot de passe incorrect' : 'utilisateur inconnu');
     }
-    if (!u.enabled) return this._loginDenied(name, 'compte désactivé');
+    // Compte supprimé ou désactivé pendant la vérification
+    if (!u.enabled || !this.store.data.users.includes(u)) return this._loginDenied(name, 'compte désactivé');
     if (u.allowedIps.length && !u.allowedIps.some((r) => matchRule(this.ip, r))) {
       return this._loginDenied(name, 'adresse IP non autorisée pour ce compte');
     }
@@ -535,12 +539,12 @@ class FtpSession {
     if (!this.vfs.isVirtualDir(v)) {
       const r = await this.vfs.resolve(v, 'list');
       const dirents = await fs.promises.readdir(r.local, { withFileTypes: true });
-      for (const d of dirents) {
-        try {
-          const st = await fs.promises.stat(path.join(r.local, d.name));
-          entries.push({ name: d.name, isDir: st.isDirectory(), size: st.isDirectory() ? 0 : st.size, mtime: st.mtime, perms: r.mount.perms });
-        } catch { /* fichier inaccessible : ignoré */ }
-      }
+      const stats = await statAll(dirents.map((d) => path.join(r.local, d.name)));
+      dirents.forEach((d, i) => {
+        const st = stats[i];
+        if (!st) return; // fichier inaccessible : ignoré
+        entries.push({ name: d.name, isDir: st.isDirectory(), size: st.isDirectory() ? 0 : st.size, mtime: st.mtime, perms: r.mount.perms });
+      });
     }
     for (const name of this.vfs.childMounts(v)) {
       const i = entries.findIndex((e) => e.name.toLowerCase() === name.toLowerCase());
@@ -656,7 +660,7 @@ class FtpSession {
       throw new FtpError(451, 'Volume de téléchargement journalier atteint.');
     }
     await this._transfer('down', v, async (sock, t) => {
-      const rs = fs.createReadStream(r.local, { start: offset });
+      const rs = fs.createReadStream(r.local, { start: offset, highWaterMark: IO_BUF });
       const th = this._throttle(t, 'down', () => {
         if (lim && this.audit.getUsage(this.username).down > lim) throw new FtpError(451, 'Volume de téléchargement journalier atteint.');
       });
@@ -698,7 +702,8 @@ class FtpSession {
     const kept = append ? oldSize : offset > 0 ? Math.min(offset, oldSize) : 0;
     let quotaHit = false;
     await this._transfer('up', v, async (sock, t) => {
-      const ws = fs.createWriteStream(r.local, append ? { flags: 'a' } : offset > 0 ? { flags: 'r+', start: offset } : { flags: 'w' });
+      const mode = append ? { flags: 'a' } : offset > 0 ? { flags: 'r+', start: offset } : { flags: 'w' };
+      const ws = fs.createWriteStream(r.local, { ...mode, highWaterMark: IO_BUF });
       const th = this._throttle(t, 'up', (b) => {
         if (quota && diskUsed - oldSize + kept + b > quota) { quotaHit = true; throw new FtpError(552, 'Quota disque dépassé, transfert interrompu.'); }
         if (lim && this.audit.getUsage(this.username).up > lim) throw new FtpError(451, "Volume d'envoi journalier atteint.");
