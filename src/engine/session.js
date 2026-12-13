@@ -487,6 +487,9 @@ class FtpSession {
     try { if (t.socket) t.socket.destroySoon ? t.socket.destroySoon() : t.socket.end(); } catch { /* ignore */ }
     if (extra.after) await extra.after(ok, t).catch(() => {});
     this.transfer = null;
+    // Le délai d'inactivité repart de la fin du transfert, pas de la dernière commande :
+    // sinon un long téléchargement (lecture vidéo sans saut) entraîne une déconnexion immédiate.
+    this.lastActivity = Date.now();
     if (ok) this.reply(226, L('Transfert terminé.', 'Transfer complete.'));
     else if (error instanceof FtpError) this.reply(error.code, error.message);
     else if (t.aborted) this.reply(426, L('Transfert interrompu.', 'Transfer aborted.'));
