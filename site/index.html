@@ -31,8 +31,8 @@
 <main>
   <div class="wrap hero">
     <span class="eyebrow"><i></i>Open source · licence MIT</span>
-    <h1>Serveur FTP pour Windows,<br><em>sans boîte noire.</em></h1>
-    <p class="lead">Un moteur FTP/FTPS écrit dans le projet, une console d'administration pour les comptes, les dossiers, les quotas et le journal d'audit. S'installe comme service Windows et reprend une configuration FileZilla Server.</p>
+    <h1>Serveur FTP et FTPS pour Windows</h1>
+    <p class="lead">Moteur FTP/FTPS en Node.js et console d'administration : comptes, dossiers, quotas, journal d'audit. Tourne comme application ou comme service Windows. Importe une configuration FileZilla Server.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/CyrilJl/ServerFTP/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>Télécharger pour Windows</a>
       <a class="btn" href="https://github.com/CyrilJl/ServerFTP"><svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code source</a>
@@ -43,29 +43,28 @@
 
   <section id="fonctionnalites">
     <div class="wrap">
-      <div class="kicker">Fonctionnalités</div>
-      <h2>Tout ce qu'il faut pour partager des dossiers, rien de plus.</h2>
-      <p class="sub">Chaque commande FTP est traitée par le code du projet, sans bibliothèque FTP tierce.</p>
+      <h2>Fonctionnalités</h2>
+      <p class="sub">Les commandes FTP sont traitées par le code du projet, sans bibliothèque FTP tierce.</p>
       <div class="features">
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M2 12h3l3-8 4 16 3-8h7"/></svg>
-          <h3>Protocole complet</h3>
+          <h3>Protocole</h3>
           <p>RFC 959, FTPS explicite (AUTH TLS, PROT P), EPSV/EPRT, MLSD/MLST, reprise (REST), UTF-8.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
           <h3>Dossiers virtuels</h3>
-          <p>Chaque compte voit ses montages avec 6 droits distincts. Chemins <code>..</code>, flux NTFS, noms réservés et liens sortants bloqués.</p>
+          <p>Chaque compte a ses propres points de montage, avec 6 droits distincts. Bloqués : chemins <code>..</code>, flux NTFS, noms réservés, liens pointant hors du montage.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
           <h3>Groupes et limites</h3>
-          <p>Quota disque, volume par jour, débit montant/descendant, sessions simultanées, plages horaires. L'utilisateur surcharge son groupe.</p>
+          <p>Quota disque, volume par jour, débit montant/descendant, sessions simultanées, plages horaires. Les réglages d'un utilisateur remplacent ceux de son groupe.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
           <h3>Sécurité</h3>
-          <p>Listes blanche et noire (IP, CIDR, IPv6), IP autorisées par compte, bannissement après N échecs, TLS obligatoire au choix.</p>
+          <p>Listes blanche et noire (IP, CIDR, IPv6), IP autorisées par compte, bannissement après N échecs, TLS obligatoire en option.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
@@ -74,8 +73,8 @@
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <h3>Temps réel</h3>
-          <p>Sessions ouvertes, transferts en cours avec progression et débit. Déconnexion ou bannissement en un clic.</p>
+          <h3>Sessions en cours</h3>
+          <p>Sessions ouvertes, transferts en cours avec progression et débit. Déconnexion ou bannissement d'une session.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/></svg>
@@ -98,8 +97,7 @@
 
   <section id="captures">
     <div class="wrap">
-      <div class="kicker">Captures</div>
-      <h2>Une console, cinq vues.</h2>
+      <h2>Captures</h2>
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true">Tableau de bord</button>
         <button role="tab" aria-selected="false">Sessions</button>
@@ -109,10 +107,10 @@
       </div>
       <div class="gallery">
         <figure class="on"><img src="assets/shots/fr/dashboard.png" alt="Tableau de bord" loading="lazy" width="2309" height="1507"><figcaption>Débits en temps réel, volume sur 30 jours, activité récente, utilisateurs les plus actifs.</figcaption></figure>
-        <figure><img src="assets/shots/fr/sessions.png" alt="Sessions" loading="lazy" width="2309" height="1507"><figcaption>Connexions ouvertes, chiffrement, transferts en cours ; déconnexion ou bannissement en un clic.</figcaption></figure>
+        <figure><img src="assets/shots/fr/sessions.png" alt="Sessions" loading="lazy" width="2309" height="1507"><figcaption>Connexions ouvertes, chiffrement, transferts en cours, déconnexion, bannissement.</figcaption></figure>
         <figure><img src="assets/shots/fr/users.png" alt="Utilisateurs" loading="lazy" width="2309" height="1507"><figcaption>Groupes, dossiers, quotas, débits, plages horaires, consommation du jour.</figcaption></figure>
         <figure><img src="assets/shots/fr/security.png" alt="Sécurité" loading="lazy" width="2309" height="1507"><figcaption>Listes blanche et noire, anti-bruteforce, adresses bannies.</figcaption></figure>
-        <figure><img src="assets/shots/fr/logs.png" alt="Journal d'audit" loading="lazy" width="2309" height="1507"><figcaption>Chaque connexion, transfert et opération, filtrable et exportable en CSV.</figcaption></figure>
+        <figure><img src="assets/shots/fr/logs.png" alt="Journal d'audit" loading="lazy" width="2309" height="1507"><figcaption>Connexions, transferts et opérations ; filtres, export CSV.</figcaption></figure>
       </div>
       <p class="note">Captures réalisées avec des comptes et un trafic de démonstration.</p>
     </div>
@@ -120,8 +118,7 @@
 
   <section id="installer">
     <div class="wrap">
-      <div class="kicker">Installer</div>
-      <h2>En service en quelques minutes.</h2>
+      <h2>Installation</h2>
       <div class="steps">
         <div class="step"><h3>Télécharger</h3><p>Récupérer <code>ServerFTP Setup X.Y.Z.exe</code> dans les <a href="https://github.com/CyrilJl/ServerFTP/releases/latest"><u>releases</u></a> et l'exécuter.</p></div>
         <div class="step"><h3>Créer les comptes</h3><p>Utilisateurs → Nouvel utilisateur, ou Importer depuis FileZilla pour reprendre une configuration existante.</p></div>

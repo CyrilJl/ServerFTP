@@ -27,8 +27,8 @@
 <main>
   <div class="wrap hero">
     <span class="eyebrow"><i></i>Open source · MIT license</span>
-    <h1>An FTP server for Windows,<br><em>no black box.</em></h1>
-    <p class="lead">An FTP/FTPS engine written in the project, and an administration console for accounts, folders, quotas and the audit log. Installs as a Windows service and takes over a FileZilla Server configuration.</p>
+    <h1>FTP and FTPS server for Windows</h1>
+    <p class="lead">FTP/FTPS engine in Node.js and an administration console: accounts, folders, quotas, audit log. Runs as an application or as a Windows service. Imports a FileZilla Server configuration.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/CyrilJl/ServerFTP/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>Download for Windows</a>
       <a class="btn" href="https://github.com/CyrilJl/ServerFTP"><svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Source code</a>
@@ -39,19 +39,18 @@
 
   <section id="features">
     <div class="wrap">
-      <div class="kicker">Features</div>
-      <h2>Everything needed to share folders, nothing more.</h2>
-      <p class="sub">Every FTP command is handled by the project's own code, with no third-party FTP library.</p>
+      <h2>Features</h2>
+      <p class="sub">FTP commands are handled by the project's own code, with no third-party FTP library.</p>
       <div class="features">
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M2 12h3l3-8 4 16 3-8h7"/></svg>
-          <h3>Full protocol</h3>
+          <h3>Protocol</h3>
           <p>RFC 959, explicit FTPS (AUTH TLS, PROT P), EPSV/EPRT, MLSD/MLST, resume (REST), UTF-8.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
           <h3>Virtual folders</h3>
-          <p>Each account sees its own mounts with 6 separate permissions. <code>..</code> paths, NTFS streams, reserved names and outbound links are blocked.</p>
+          <p>Each account has its own mount points, with 6 separate permissions. Blocked: <code>..</code> paths, NTFS streams, reserved names, links pointing outside the mount.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
@@ -70,8 +69,8 @@
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          <h3>Real time</h3>
-          <p>Open sessions, current transfers with progress and rate. Disconnect or ban in one click.</p>
+          <h3>Live sessions</h3>
+          <p>Open sessions, current transfers with progress and rate. Disconnect or ban a session.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/></svg>
@@ -94,8 +93,7 @@
 
   <section id="screenshots">
     <div class="wrap">
-      <div class="kicker">Screenshots</div>
-      <h2>One console, five views.</h2>
+      <h2>Screenshots</h2>
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true">Dashboard</button>
         <button role="tab" aria-selected="false">Sessions</button>
@@ -105,10 +103,10 @@
       </div>
       <div class="gallery">
         <figure class="on"><img src="../assets/shots/en/dashboard.png" alt="Dashboard" loading="lazy" width="2309" height="1507"><figcaption>Live throughput, 30-day volume, recent activity, most active users.</figcaption></figure>
-        <figure><img src="../assets/shots/en/sessions.png" alt="Sessions" loading="lazy" width="2309" height="1507"><figcaption>Open connections, encryption, current transfers; disconnect or ban in one click.</figcaption></figure>
+        <figure><img src="../assets/shots/en/sessions.png" alt="Sessions" loading="lazy" width="2309" height="1507"><figcaption>Open connections, encryption, current transfers, disconnect, ban.</figcaption></figure>
         <figure><img src="../assets/shots/en/users.png" alt="Users" loading="lazy" width="2309" height="1507"><figcaption>Groups, folders, quotas, rates, time windows, today's usage.</figcaption></figure>
         <figure><img src="../assets/shots/en/security.png" alt="Security" loading="lazy" width="2309" height="1507"><figcaption>Allow and deny lists, brute-force protection, banned addresses.</figcaption></figure>
-        <figure><img src="../assets/shots/en/logs.png" alt="Audit log" loading="lazy" width="2309" height="1507"><figcaption>Every connection, transfer and operation, filterable and exportable to CSV.</figcaption></figure>
+        <figure><img src="../assets/shots/en/logs.png" alt="Audit log" loading="lazy" width="2309" height="1507"><figcaption>Connections, transfers and operations; filters, CSV export.</figcaption></figure>
       </div>
       <p class="note">Screenshots taken with demo accounts and traffic.</p>
     </div>
@@ -116,8 +114,7 @@
 
   <section id="install">
     <div class="wrap">
-      <div class="kicker">Install</div>
-      <h2>Up and running in minutes.</h2>
+      <h2>Installation</h2>
       <div class="steps">
         <div class="step"><h3>Download</h3><p>Get <code>ServerFTP Setup X.Y.Z.exe</code> from the <a href="https://github.com/CyrilJl/ServerFTP/releases/latest"><u>releases</u></a> and run it.</p></div>
         <div class="step"><h3>Create accounts</h3><p>Users → New user, or Import from FileZilla to take over an existing configuration.</p></div>

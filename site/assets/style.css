@@ -60,7 +60,6 @@ h1 {
   font-size: clamp(38px, 6vw, 64px); line-height: 1.05; letter-spacing: -.035em;
   font-weight: 650; margin: 26px auto 20px; max-width: none;
 }
-h1 em { font-style: normal; color: var(--text-3); }
 .lead { font-size: 18.5px; color: var(--text-2); max-width: 58ch; margin: 0 auto; }
 .cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
 .btn {
@@ -84,7 +83,6 @@ h1 em { font-style: normal; color: var(--text-3); }
 
 /* ---------- sections */
 section { padding: 120px 0 0; }
-.kicker { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
 h2 { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -.025em; line-height: 1.15; font-weight: 620; margin: 12px 0 14px; max-width: 22ch; }
 .sub { color: var(--text-2); max-width: 60ch; margin: 0; }
 
