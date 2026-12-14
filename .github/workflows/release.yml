@@ -54,14 +54,18 @@ jobs:
       # macOS : signature et notarisation si les secrets CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID,
       # APPLE_APP_SPECIFIC_PASSWORD et APPLE_TEAM_ID sont définis ; sinon application non signée.
       - name: Installateur
-        run: npm run ${{ matrix.dist }}
+        shell: bash
+        # Secret absent = variable vide, qu'electron-builder lirait comme un chemin : la retirer
+        run: |
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
+          if [ -z "$APPLE_ID" ]; then unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; fi
+          npm run ${{ matrix.dist }}
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
 
       - uses: actions/upload-artifact@v4
         with:
