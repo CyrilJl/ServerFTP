@@ -1,5 +1,5 @@
 'use strict';
-// Génère build/icon.png (256×256) à partir du dessin de src/main/icon.js.
+// Génère build/icon.png (512×512, minimum pour l'icône macOS) à partir du dessin de src/main/icon.js.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -27,7 +27,7 @@ function chunk(type, data) {
   return Buffer.concat([len, td, crc]);
 }
 
-const size = 256;
+const size = 512;
 const rgba = drawIcon(size, 'rgba');
 const raw = Buffer.alloc((size * 4 + 1) * size);
 for (let y = 0; y < size; y++) {

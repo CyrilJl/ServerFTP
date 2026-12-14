@@ -86,6 +86,43 @@ async function call(channel, ...args) {
   }
 }
 
+// ============================================================ plateforme
+// Textes du service système selon l'OS (win32 | linux | darwin)
+const PLATFORM = (window.api && window.api.platform) || 'win32';
+const OS_NAME = { win32: 'Windows', linux: 'Linux', darwin: 'macOS' }[PLATFORM] || PLATFORM;
+const SVC = {
+  win32: {
+    name: L('Service Windows', 'Windows service'),
+    install: L('Installer comme service Windows', 'Install as a Windows service'),
+    prompt: L("validez l'invite Windows (UAC) si elle apparaît.", 'accept the Windows (UAC) prompt if it appears.'),
+    account: L('compte SYSTEM', 'SYSTEM account'),
+    confirm: L(`<p>Le serveur sera arrêté quelques secondes, puis relancé par le service « ServerFTP » (démarrage automatique avec Windows, compte SYSTEM).</p>
+        <p class="muted">Windows va demander une autorisation administrateur. Le compte SYSTEM doit pouvoir lire les dossiers partagés (c'est le cas des disques locaux, pas des lecteurs réseau mappés).</p>`, `<p>The server will stop for a few seconds, then be restarted by the "ServerFTP" service (automatic start with Windows, SYSTEM account).</p>
+        <p class="muted">Windows will ask for administrator permission. The SYSTEM account must be able to read the shared folders (true for local disks, not for mapped network drives).</p>`),
+    logs: L('Journaux du service', 'Service logs'),
+  },
+  linux: {
+    name: L('Service systemd', 'systemd service'),
+    install: L('Installer comme service systemd', 'Install as a systemd service'),
+    prompt: L("saisissez le mot de passe administrateur s'il est demandé.", 'enter the administrator password if asked.'),
+    account: L('votre compte', 'your account'),
+    confirm: L(`<p>Le serveur sera arrêté quelques secondes, puis relancé par le service systemd « serverftp » (démarrage avec la machine, sous votre compte, ports &lt; 1024 autorisés).</p>
+        <p class="muted">Le mot de passe administrateur sera demandé (pkexec). Démarrer et arrêter le service ne le redemande plus si polkit accepte la règle installée.</p>`, `<p>The server will stop for a few seconds, then be restarted by the "serverftp" systemd service (starts with the machine, under your account, ports &lt; 1024 allowed).</p>
+        <p class="muted">The administrator password will be asked (pkexec). Starting and stopping the service will not ask again if polkit accepts the installed rule.</p>`),
+    logs: L('Dossier de données (journaux : journalctl -u serverftp)', 'Data folder (logs: journalctl -u serverftp)'),
+  },
+  darwin: {
+    name: L('Service launchd', 'launchd service'),
+    install: L('Installer comme service launchd', 'Install as a launchd service'),
+    prompt: L("saisissez le mot de passe administrateur s'il est demandé.", 'enter the administrator password if asked.'),
+    account: L('votre compte', 'your account'),
+    confirm: L(`<p>Le serveur sera arrêté quelques secondes, puis relancé par le service launchd « fr.serverftp.service » (démarrage avec la machine, sous votre compte).</p>
+        <p class="muted">macOS va demander le mot de passe administrateur, ici et à chaque démarrage ou arrêt du service. Dossiers partagés dans Documents, Bureau, Téléchargements ou sur un disque externe : accordez l'« Accès complet au disque » à ServerFTP (Réglages Système → Confidentialité et sécurité).</p>`, `<p>The server will stop for a few seconds, then be restarted by the "fr.serverftp.service" launchd service (starts with the machine, under your account).</p>
+        <p class="muted">macOS will ask for the administrator password, now and each time the service is started or stopped. Shared folders in Documents, Desktop, Downloads or on an external disk: grant "Full Disk Access" to ServerFTP (System Settings → Privacy &amp; Security).</p>`),
+    logs: L('Journaux du service', 'Service logs'),
+  },
+}[PLATFORM] || {};
+
 // ============================================================ état
 const S = {
   state: null,
@@ -134,6 +171,7 @@ const EV = {
   error: { i: 'alert', c: 'bad', t: () => L('Erreur serveur', 'Server error') },
   server_start: { i: 'play', c: 'good', t: () => L('Serveur démarré', 'Server started') },
   server_stop: { i: 'stop', c: 'warn', t: () => L('Serveur arrêté', 'Server stopped') },
+  ftptest: { i: 'shield', c: '', t: () => L('Test depuis Internet (ftptest.net)', 'Test from the internet (ftptest.net)') },
 };
 const EV_CATEGORIES = {
   '': { label: L('Tous les événements', 'All events'), types: null },
@@ -141,7 +179,7 @@ const EV_CATEGORIES = {
   connections: { label: L('Connexions', 'Connections'), types: 'connect,login,login_failed,login_denied,disconnect,kick' },
   files: { label: L('Opérations fichiers', 'File operations'), types: 'delete,rmdir,mkdir,rename' },
   security: { label: L('Sécurité', 'Security'), types: 'login_failed,login_denied,ban,unban,rejected,security,limit,kick' },
-  server: { label: L('Serveur & erreurs', 'Server & errors'), types: 'server_start,server_stop,error' },
+  server: { label: L('Serveur & erreurs', 'Server & errors'), types: 'server_start,server_stop,error,ftptest,import' },
 };
 
 function evDetail(e) {
@@ -179,7 +217,7 @@ function renderNav() {
 function renderServerPill() {
   if (!S.state) return;
   const a = S.state.app || {};
-  const where = a.mode === 'service' ? L('Service Windows', 'Windows service') : 'Application';
+  const where = a.mode === 'service' ? SVC.name : 'Application';
   if (S.state.offline) {
     $('#server-pill').innerHTML = `<div class="server-card"><div class="server-line"><span class="dot off"></span>${L('Service injoignable', 'Service unreachable')}</div>
       <div class="server-meta">${esc(SVC_LABEL[a.service && a.service.state] || '')}</div></div>`;
@@ -203,14 +241,14 @@ const SVC_LABEL = L(
 function renderOffline() {
   const a = S.state.app;
   const st = a.service.state;
-  return `<div class="page-head"><div><h1>${L('Service ServerFTP', 'ServerFTP service')}</h1><p>${L('La console est connectée au service Windows, qui ne répond pas.', 'The console is connected to the Windows service, which does not respond.')}</p></div></div>
+  return `<div class="page-head"><div><h1>${L('Service ServerFTP', 'ServerFTP service')}</h1><p>${L(`La console est connectée au service (${SVC.name}), qui ne répond pas.`, `The console is connected to the service (${SVC.name}), which does not respond.`)}</p></div></div>
   <div class="card" style="max-width:640px">
     <div class="server-line" style="font-size:15px;margin-bottom:8px"><span class="dot ${st === 'running' ? 'on' : 'off'}"></span>${L('Service :', 'Service:')} ${esc(SVC_LABEL[st] || st)}</div>
     <p class="muted">${a.busy ? esc(a.busy) : st === 'running' ? L("Le service tourne mais son API d'administration ne répond pas encore. Nouvelle tentative toutes les 2 secondes.", 'The service is running but its admin API does not respond yet. Retrying every 2 seconds.') : L('Démarrez le service pour reprendre le contrôle du serveur FTP.', 'Start the service to regain control of the FTP server.')}</p>
     <div class="btn-row" style="margin-top:14px">
       ${st !== 'running' ? `<button class="btn primary" data-action="service-start">${icon('play')}${L('Démarrer le service', 'Start the service')}</button>` : ''}
       <button class="btn danger" data-action="service-uninstall">${icon('trash')}${L('Désinstaller le service', 'Uninstall the service')}</button>
-      <button class="btn ghost" data-action="open-data">${icon('folder')}${L('Journaux du service', 'Service logs')}</button>
+      <button class="btn ghost" data-action="open-data">${icon('folder')}${esc(SVC.logs)}</button>
     </div>
   </div>`;
 }
@@ -581,19 +619,19 @@ RENDER.logs = () => {
 function serviceCard() {
   const a = S.state.app;
   const st = a.service.state;
-  const busy = a.busy ? `<div class="callout">${icon('clock')}${esc(a.busy)} — ${L("validez l'invite Windows (UAC) si elle apparaît.", 'accept the Windows (UAC) prompt if it appears.')}</div>` : '';
+  const busy = a.busy ? `<div class="callout">${icon('clock')}${esc(a.busy)} — ${SVC.prompt}</div>` : '';
   if (a.mode === 'local') {
     return `<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>${L('Exécution', 'Execution')}</h2><span class="badge warn">${L("Dans l'application", 'In the application')}</span></div>
       ${busy}
-      <p class="muted" style="margin:0 0 12px">${L(`Le serveur FTP tourne dans cette fenêtre : il s'arrête si l'application est quittée ou si la session Windows est fermée.
-      En service Windows, il démarre avec la machine, sans session ouverte ; cette console sert alors uniquement à l'administrer.`, `The FTP server runs in this window: it stops when the application quits or the Windows session closes.
-      As a Windows service, it starts with the machine, without a logged-in session; this console is then only used to administer it.`)}</p>
-      <button class="btn primary" data-action="service-install" ${a.busy ? 'disabled' : ''}>${icon('power')}${L('Installer comme service Windows', 'Install as a Windows service')}</button>
+      <p class="muted" style="margin:0 0 12px">${L(`Le serveur FTP tourne dans cette fenêtre : il s'arrête si l'application est quittée ou si la session ${OS_NAME} est fermée.
+      En service, il démarre avec la machine, sans session ouverte ; cette console sert alors uniquement à l'administrer.`, `The FTP server runs in this window: it stops when the application quits or the ${OS_NAME} session closes.
+      As a service, it starts with the machine, without a logged-in session; this console is then only used to administer it.`)}</p>
+      <button class="btn primary" data-action="service-install" ${a.busy ? 'disabled' : ''}>${icon('power')}${SVC.install}</button>
       <span class="muted" style="font-size:12px;margin-left:10px">${L('Demande une autorisation administrateur.', 'Requires administrator permission.')}${a.packaged ? '' : L(' Mode développement : le service exécutera les fichiers de ce dossier.', ' Development mode: the service will run the files in this folder.')}</span></div>`;
   }
-  return `<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>${L('Exécution', 'Execution')}</h2><span class="badge ${st === 'running' ? 'good' : 'warn'}">${L('Service Windows', 'Windows service')} · ${esc(SVC_LABEL[st] || st)}</span></div>
+  return `<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>${L('Exécution', 'Execution')}</h2><span class="badge ${st === 'running' ? 'good' : 'warn'}">${SVC.name} · ${esc(SVC_LABEL[st] || st)}</span></div>
     ${busy}
-    <p class="muted" style="margin:0 0 12px">${L("Le serveur tourne dans le service « ServerFTP » (compte SYSTEM, démarrage automatique). Fermer cette console ne l'arrête pas.", 'The server runs in the "ServerFTP" service (SYSTEM account, automatic start). Closing this console does not stop it.')}</p>
+    <p class="muted" style="margin:0 0 12px">${L(`Le serveur tourne dans le service « ServerFTP » (${SVC.account}, démarrage automatique). Fermer cette console ne l'arrête pas.`, `The server runs in the "ServerFTP" service (${SVC.account}, automatic start). Closing this console does not stop it.`)}</p>
     <div class="btn-row">
       ${st === 'running' ? `<button class="btn" data-action="service-stop">${icon('stop')}${L('Arrêter le service', 'Stop the service')}</button>` : `<button class="btn primary" data-action="service-start">${icon('play')}${L('Démarrer le service', 'Start the service')}</button>`}
       <button class="btn danger" data-action="service-uninstall" ${a.busy ? 'disabled' : ''}>${icon('trash')}${L('Désinstaller le service', 'Uninstall the service')}</button>
@@ -606,7 +644,7 @@ function consoleCard() {
     <label class="switch"><input type="checkbox" data-action="login-item" ${a.loginItem ? 'checked' : ''} ${a.packaged ? '' : 'disabled'}>
       ${L("Afficher l'icône ServerFTP dans la zone de notification à l'ouverture de session (sans ouvrir la fenêtre)", 'Show the ServerFTP icon in the notification area at sign-in (without opening the window)')}</label>
     <div class="muted" style="font-size:12px;margin-top:6px">${a.packaged
-      ? (a.mode === 'service' ? L('Le serveur FTP, lui, démarre avec Windows grâce au service, même sans session ouverte.', 'The FTP server itself starts with Windows through the service, even without a logged-in session.') : L('Pour que le serveur démarre avec Windows sans session ouverte, installez-le comme service ci-dessus.', 'To start the server with Windows without a logged-in session, install it as a service above.'))
+      ? (a.mode === 'service' ? L(`Le serveur FTP, lui, démarre avec ${OS_NAME} grâce au service, même sans session ouverte.`, `The FTP server itself starts with ${OS_NAME} through the service, even without a logged-in session.`) : L(`Pour que le serveur démarre avec ${OS_NAME} sans session ouverte, installez-le comme service ci-dessus.`, `To start the server with ${OS_NAME} without a logged-in session, install it as a service above.`))
       : L('Disponible dans la version installée.', 'Available in the installed version.')} ${L('Fermer la fenêtre la réduit dans la zone de notification.', 'Closing the window minimizes it to the notification area.')}</div></div>`;
 }
 
@@ -616,6 +654,7 @@ RENDER.settings = () => {
   const fld = (k, label, type = 'text', hint = '', attrs = '') => `<label class="field">${label}<input type="${type}" data-set="${k}" value="${esc(d[k])}" ${attrs}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
   return `
   <div class="page-head"><div><h1>${L('Paramètres', 'Settings')}</h1><p>${L('Réseau, chiffrement et comportement du serveur', 'Network, encryption and server behaviour')}</p></div><span class="spacer"></span>
+    <button class="btn" data-action="ftptest-open">${icon('shield')}${L('Tester depuis Internet', 'Test from the internet')}</button>
     ${S.state.status.running ? `<button class="btn" data-action="server-restart">${icon('restart')}${L('Redémarrer le serveur', 'Restart the server')}</button>` : ''}
     <button class="btn primary" data-action="save-settings">${L('Enregistrer', 'Save')}</button></div>
   ${serviceCard()}
@@ -735,7 +774,7 @@ function renderImportModal() {
     body = `<div class="callout warn">${icon('alert')}${esc(imp.error)}</div>
       <button class="btn" data-action="import-pick">${icon('folder')}${L('Choisir le dossier de configuration…', 'Choose the configuration folder…')}</button>`;
   } else if (imp.step === 'notFound') {
-    body = `<p>${L('Aucune configuration trouvée dans', 'No configuration found in')} <span class="mono">${esc(imp.detect.dir)}</span>.</p>
+    body = `${imp.detect.dir ? `<p>${L('Aucune configuration trouvée dans', 'No configuration found in')} <span class="mono">${esc(imp.detect.dir)}</span>.</p>` : ''}
       <p class="muted">${L('Indiquez le dossier qui contient', 'Select the folder that contains')} <span class="mono">users.xml</span> (FileZilla Server 1.x).</p>
       <button class="btn" data-action="import-pick">${icon('folder')}${L('Choisir le dossier…', 'Choose the folder…')}</button>`;
   } else if (imp.step === 'needAdmin') {
@@ -778,10 +817,61 @@ function renderImportModal() {
 
 function renderModal() {
   const root = $('#modal-root');
-  if (S.imp) root.innerHTML = renderImportModal();
+  if (S.ftptest) {
+    root.innerHTML = renderFtptestModal();
+    const log = $('#ft-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  } else if (S.imp) root.innerHTML = renderImportModal();
   else if (S.edit) root.innerHTML = renderEditModal();
   else if (S.modal) root.innerHTML = `<div class="modal-backdrop" data-action="modal-backdrop"><div class="modal small">${S.modal.html()}</div></div>`;
   else root.innerHTML = '';
+}
+
+// ---------------------------------------------------------------- test ftptest.net
+function ftptestOpen() {
+  const st = S.state.settings;
+  S.ftptest = { hosts: st.publicIp || '', port: String(st.port), protocol: st.tlsMode === 'off' ? '0' : '1', log: [], results: [], error: '' };
+  renderModal();
+}
+
+function ftptestClose() {
+  if (S.state.ftptestRunning) return;
+  S.ftptest = null;
+  renderModal();
+}
+
+const FT_CLASS = { success: 'good', warning: 'warn', error: 'bad', command: 'cmd', reply: 'reply', listing: 'muted', status: 'status' };
+
+function ftLine(e) {
+  return `<div class="ft-line ft-${FT_CLASS[e.kind] || 'status'}">${e.host ? `<b>${esc(e.host)} :</b> ` : ''}${esc(e.text)}</div>`;
+}
+
+function renderFtptestModal() {
+  const f = S.ftptest;
+  const running = !!S.state.ftptestRunning;
+  const dis = running ? 'disabled' : '';
+  const serverOff = !S.state.status.running;
+  return `<div class="modal-backdrop"><div class="modal" style="width:min(900px, calc(100vw - 60px))">
+    <div class="modal-head"><h2>${L('Tester depuis Internet', 'Test from the internet')}</h2></div>
+    <div class="modal-body">
+      <p class="muted" style="margin-top:0">${L("ftptest.net se connecte au serveur depuis Internet avec un compte temporaire (lecture seule, dossier vide, mot de passe aléatoire), liste un dossier en mode passif, puis le compte est supprimé. Les identifiants du compte temporaire sont envoyés à ftptest.net.", 'ftptest.net connects to the server from the internet with a temporary account (read-only, empty folder, random password), lists a folder in passive mode, then the account is deleted. The temporary account credentials are sent to ftptest.net.')}</p>
+      <div class="form-grid">
+        <label class="field wide">${L('Hôte(s)', 'Host(s)')}<input type="text" data-ft="hosts" value="${esc(f.hosts)}" ${dis} placeholder="${L('IP publique ou nom de domaine ; plusieurs séparés par des virgules', 'Public IP or domain name; several separated by commas')}"></label>
+        <label class="field">Port<input type="number" data-ft="port" value="${esc(f.port)}" min="1" max="65535" ${dis}></label>
+        <label class="field">${L('Chiffrement', 'Encryption')}<select data-ft="protocol" ${dis}>
+          <option value="1" ${f.protocol === '1' ? 'selected' : ''}>${L('TLS explicite (FTPS)', 'Explicit TLS (FTPS)')}</option>
+          <option value="0" ${f.protocol === '0' ? 'selected' : ''}>${L('Repli en FTP clair autorisé', 'Fallback to plain FTP allowed')}</option></select></label>
+      </div>
+      ${serverOff ? `<div class="callout warn" style="margin-top:12px">${icon('alert')}${L('Le serveur FTP est arrêté : le démarrer avant le test.', 'The FTP server is stopped: start it before the test.')}</div>` : ''}
+      ${f.results.length ? `<div class="section-title">${L('Résultat', 'Result')}</div>${f.results.map(ftLine).join('')}` : ''}
+      <div class="section-title">${L('Journal du test', 'Test log')}</div>
+      <div class="ft-log" id="ft-log">${f.log.length ? f.log.map(ftLine).join('') : `<span class="muted">${L('Aucun test lancé.', 'No test run yet.')}</span>`}</div>
+    </div>
+    <div class="modal-foot">${f.error ? `<span class="err">${esc(f.error)}</span>` : ''}
+      <button class="btn ghost" data-action="ftptest-close" ${dis}>${L('Fermer', 'Close')}</button>
+      ${running ? `<button class="btn danger" data-action="ftptest-stop">${L('Arrêter le test', 'Stop the test')}</button>`
+        : `<button class="btn primary" data-action="ftptest-start" ${serverOff ? 'disabled' : ''}>${L('Lancer le test', 'Start the test')}</button>`}
+    </div></div></div>`;
 }
 
 // Types de mot de passe FileZilla (valeurs internes du module d'import)
@@ -814,7 +904,7 @@ function renderEditModal() {
       ${S.state.groups.length ? `<div style="display:flex;gap:18px;flex-wrap:wrap">${S.state.groups.map((g) => `<label class="check"><input type="checkbox" data-group="${g.id}" ${obj.groups.includes(g.id) ? 'checked' : ''}>${esc(g.name)}</label>`).join('')}</div>`
         : `<div class="muted">${L('Aucun groupe défini.', 'No groups defined.')}</div>`}` : ''}`;
   } else if (tab === 'mounts') {
-    body = `<div class="callout">${icon('info')}${L('Chaque dossier local est exposé sous un chemin virtuel. Le client ne voit jamais les chemins Windows.', 'Each local folder is exposed under a virtual path. The client never sees Windows paths.')} ${isUser ? L("Un dossier défini ici remplace celui d'un groupe au même chemin virtuel.", "A folder defined here replaces a group's folder at the same virtual path.") : ''}</div>
+    body = `<div class="callout">${icon('info')}${L('Chaque dossier local est exposé sous un chemin virtuel. Le client ne voit jamais les chemins locaux.', 'Each local folder is exposed under a virtual path. The client never sees local paths.')} ${isUser ? L("Un dossier défini ici remplace celui d'un groupe au même chemin virtuel.", "A folder defined here replaces a group's folder at the same virtual path.") : ''}</div>
       ${obj.mounts.map((m, i) => `<div class="mount-row">
         <input type="text" class="mono" data-bind="mounts.${i}.virtualPath" value="${esc(m.virtualPath)}" placeholder="${L('/chemin', '/path')}">
         <div class="input-group"><input type="text" class="mono" data-bind="mounts.${i}.localPath" value="${esc(m.localPath)}" placeholder="D:\\Partage\\..."><button class="btn" data-action="pick-folder" data-index="${i}">${icon('folder')}</button></div>
@@ -988,10 +1078,8 @@ const ACTIONS = {
 
   'service-install': async () => {
     const ok = await confirmModal({
-      title: L('Installer le service Windows ?', 'Install the Windows service?'),
-      text: L(`<p>Le serveur sera arrêté quelques secondes, puis relancé par le service « ServerFTP » (démarrage automatique avec Windows, compte SYSTEM).</p>
-        <p class="muted">Windows va demander une autorisation administrateur. Le compte SYSTEM doit pouvoir lire les dossiers partagés (c'est le cas des disques locaux, pas des lecteurs réseau mappés).</p>`, `<p>The server will stop for a few seconds, then be restarted by the "ServerFTP" service (automatic start with Windows, SYSTEM account).</p>
-        <p class="muted">Windows will ask for administrator permission. The SYSTEM account must be able to read the shared folders (true for local disks, not for mapped network drives).</p>`),
+      title: L(`${SVC.install} ?`, `${SVC.install}?`),
+      text: SVC.confirm,
       label: L('Installer', 'Install'),
     });
     if (!ok) return;
@@ -1019,6 +1107,21 @@ const ACTIONS = {
 
   // ----- Import FileZilla
   'import-open': () => importOpen(),
+  'ftptest-open': () => ftptestOpen(),
+  'ftptest-close': () => ftptestClose(),
+  'ftptest-start': async () => {
+    const f = S.ftptest;
+    f.error = '';
+    f.log = [];
+    f.results = [];
+    try {
+      await api.call('ftptest:start', { hosts: f.hosts, port: f.port, protocol: f.protocol });
+    } catch (e) {
+      f.error = e.message;
+    }
+    renderModal();
+  },
+  'ftptest-stop': () => api.call('ftptest:stop').catch(() => {}),
   'import-elevate': async () => {
     S.imp = { step: 'loading', text: L('Copie de la configuration FileZilla (autorisation administrateur)…', 'Copying the FileZilla configuration (administrator permission)…') };
     renderModal();
@@ -1085,6 +1188,7 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
     if (S.modal) ACTIONS['modal-cancel']();
+    else if (S.ftptest) ftptestClose();
     else if (S.imp) importClose();
     else if (S.edit) ACTIONS['edit-cancel']();
   }
@@ -1095,6 +1199,7 @@ document.addEventListener('keydown', (ev) => {
 function onField(ev) {
   const el = ev.target;
   const ds = el.dataset;
+  if (S.ftptest && ds.ft) { S.ftptest[ds.ft] = el.value; return; }
   if (S.edit) {
     const o = S.edit.obj;
     if (ds.bind) {
@@ -1208,6 +1313,23 @@ api.on('state', (st) => {
 });
 
 api.on('toast', (t) => toast(t.text, t.kind));
+
+api.on('ftptest', (e) => {
+  const f = S.ftptest;
+  if (!f) return;
+  if (e.type === 'result') f.results.push(e);
+  if (e.type === 'log' || e.type === 'end') {
+    f.log.push(e);
+    const box = $('#ft-log');
+    if (box && e.type === 'log') {
+      if (f.log.length === 1) box.innerHTML = '';
+      box.insertAdjacentHTML('beforeend', ftLine(e));
+      box.scrollTop = box.scrollHeight;
+      return;
+    }
+  }
+  renderModal();
+});
 
 let resizeTimer;
 window.addEventListener('resize', () => {

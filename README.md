@@ -1,6 +1,6 @@
 # ServerFTP
 
-Serveur FTP/FTPS pour Windows (Node.js + Electron) avec console d'administration.
+Serveur FTP/FTPS pour Windows, Linux et macOS (Node.js + Electron) avec console d'administration.
 Le moteur FTP est écrit dans le projet, sans bibliothèque FTP tierce, pour garder la main sur chaque commande.
 
 Site : <https://cyriljl.github.io/ServerFTP/> ([English](https://cyriljl.github.io/ServerFTP/en/)).
@@ -25,9 +25,23 @@ Site : <https://cyriljl.github.io/ServerFTP/> ([English](https://cyriljl.github.
 
 ## Installer
 
-Télécharger `ServerFTP Setup X.Y.Z.exe` depuis les [releases](https://github.com/CyrilJl/ServerFTP/releases) (ou `npm run dist` en local, dans `dist\`). Installation dans Program Files, raccourcis Bureau et menu Démarrer. L'exécutable n'est pas signé : Windows SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »).
+**Windows** : télécharger `ServerFTP Setup X.Y.Z.exe` depuis les [releases](https://github.com/CyrilJl/ServerFTP/releases) (ou `npm run dist` en local, dans `dist\`). Installation dans Program Files, raccourcis Bureau et menu Démarrer. L'exécutable n'est pas signé : Windows SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »).
 
-Passer de FileZilla Server à ServerFTP :
+**Linux** (x64) : paquet `.deb` (Debian, Ubuntu) ou `.rpm` (Fedora, RHEL, openSUSE) des releases, ou `npm run dist:linux`. Installation dans `/opt/ServerFTP`.
+
+```sh
+sudo apt install ./serverftp_X.Y.Z_amd64.deb     # ou : sudo dnf install ./serverftp-X.Y.Z.x86_64.rpm
+```
+
+Sous GNOME, l'icône de la zone de notification demande l'extension AppIndicator ; la fenêtre reste accessible sans elle.
+
+**macOS** (Apple Silicon et Intel) : `ServerFTP-X.Y.Z-arm64.dmg` ou `ServerFTP-X.Y.Z.dmg` des releases, ou `npm run dist:mac`. Sans certificat Apple Developer, l'application n'est pas signée : après l'avoir copiée dans Applications, lever la quarantaine.
+
+```sh
+xattr -cr /Applications/ServerFTP.app
+```
+
+Passer de FileZilla Server à ServerFTP (Windows) :
 
 1. Lancer ServerFTP → **Utilisateurs → Importer depuis FileZilla** → autoriser la lecture (invite administrateur) → vérifier l'aperçu → importer.
 2. Arrêter FileZilla Server, qui occupe le port 21 (PowerShell administrateur) :
@@ -44,11 +58,13 @@ npm start            # console + serveur (mode application)
 npm run server       # moteur seul, sans interface
 npm test             # tests d'intégration (client FTP réel)
 npm run dist         # installateur NSIS dans dist/
+npm run dist:linux   # paquets .deb et .rpm (sous Linux ; rpmbuild requis pour .rpm)
+npm run dist:mac     # images .dmg arm64 et x64 (sous macOS)
 ```
 
 Site de présentation : dossier `site/` (HTML/CSS statiques, français à la racine, anglais dans `en/`), publié sur GitHub Pages par [pages.yml](.github/workflows/pages.yml) à chaque modification sur `main`. Prérequis, une fois : Settings → Pages → Source : **GitHub Actions**.
 
-Publier une version : pousser un tag `vX.Y.Z`. Le workflow [release.yml](.github/workflows/release.yml) lance les tests sur Windows, construit l'installateur (version prise dans le tag) et l'attache à une release GitHub.
+Publier une version : pousser un tag `vX.Y.Z`. Le workflow [release.yml](.github/workflows/release.yml) lance les tests et construit les installateurs sur Windows, Linux et macOS (version prise dans le tag), puis les attache à une release GitHub. Signature macOS : secrets `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (facultatifs).
 
 ```powershell
 git tag v1.0.6; git push origin v1.0.6
@@ -58,7 +74,7 @@ Pare-feu : ouvrir le port de contrôle et la plage de ports passifs (par défaut
 
 ## Modes d'exécution
 
-| | Mode application | Mode service Windows |
+| | Mode application | Mode service (Windows) |
 |---|---|---|
 | Moteur FTP | dans la console | processus `ServerFTP.exe` en mode Node, lancé par WinSW sous le compte SYSTEM |
 | Démarrage | à l'ouverture de la console | avec Windows, redémarrage automatique en cas d'échec |
@@ -68,9 +84,21 @@ L'API d'administration du service écoute sur `127.0.0.1:14021` uniquement. Elle
 
 Le compte SYSTEM lit les disques locaux mais pas les lecteurs réseau mappés d'un utilisateur : utiliser des chemins UNC (`\\serveur\partage`) accessibles au compte machine.
 
+### Linux et macOS
+
+| | Linux | macOS |
+|---|---|---|
+| Service | unité systemd `/etc/systemd/system/serverftp.service` | LaunchDaemon `/Library/LaunchDaemons/fr.serverftp.service.plist` |
+| Compte | utilisateur qui l'installe (`User=`), ports < 1024 autorisés (`CAP_NET_BIND_SERVICE`) | utilisateur qui l'installe (`UserName`) |
+| Autorisation | `pkexec` à l'installation ; démarrage/arrêt sans mot de passe via une règle polkit (polkit ≥ 0.106) | mot de passe administrateur à l'installation, au démarrage et à l'arrêt |
+| Journaux | `journalctl -u serverftp` | `service/logs/service.log` du dossier de données |
+| Pare-feu | non configuré (ufw / firewalld : ouvrir le port de contrôle et les ports passifs) | exécutable autorisé dans le pare-feu applicatif |
+
+Le service s'exécute sous le compte de l'utilisateur, pas en root : il voit les mêmes dossiers qu'en mode application. En mode application sous Linux, les ports inférieurs à 1024 (dont 21) sont refusés : installer le service ou choisir un port ≥ 1024. Sous macOS, partager un dossier de Documents, Bureau, Téléchargements ou d'un disque externe demande l'« Accès complet au disque » pour ServerFTP. Le service Linux demande le paquet `.deb`/`.rpm` (chemin fixe), pas un AppImage. La désinstallation du paquet Linux supprime le service et la règle polkit.
+
 ## Import FileZilla Server 1.x
 
-Lit `users.xml` et `groups.xml` (par défaut `C:\ProgramData\filezilla-server`, lisible uniquement par les administrateurs : copie temporaire via invite UAC, supprimée après l'import ; en mode service, le service les lit directement).
+Lit `users.xml` et `groups.xml` (sous Windows, par défaut `C:\ProgramData\filezilla-server`, lisible uniquement par les administrateurs : copie temporaire via invite UAC, supprimée après l'import ; en mode service, le service les lit directement).
 
 | FileZilla | ServerFTP |
 |---|---|
@@ -92,7 +120,7 @@ Non importés : certificat, filtres IP globaux, réglages anti-bruteforce, FileZ
 
 ## Données
 
-Dossier : `C:\ProgramData\ServerFTP` (version installée), `data\` du projet (développement), ou `FTPSERVER_DATA`.
+Dossier : `C:\ProgramData\ServerFTP` (Windows), `~/.config/ServerFTP/data` (Linux), `~/Library/Application Support/ServerFTP/data` (macOS), `data\` du projet (développement), ou `FTPSERVER_DATA`.
 
 | Fichier | Contenu |
 |---|---|
@@ -102,12 +130,12 @@ Dossier : `C:\ProgramData\ServerFTP` (version installée), `data\` du projet (d�
 | `bans.json` | adresses bannies |
 | `cert.pem`, `key.pem` | certificat auto-signé généré si aucun n'est fourni |
 | `admin-token` | jeton de l'API d'administration du service |
-| `service/` | WinSW (`ServerFTP-service.exe/.xml`) et journaux du service |
+| `service/` | WinSW (`ServerFTP-service.exe/.xml`) et journaux du service (Windows, macOS) |
 
 ## Fonctionnalités
 
 - **Protocole** : RFC 959, FTPS explicite (AUTH TLS, PBSZ, PROT P), EPSV/EPRT, MLSD/MLST, SIZE, MDTM, MFMT, REST (reprise), UTF-8. Mode actif désactivé par défaut et limité à l'IP du client. Connexion de données passive refusée si elle ne vient pas de l'IP du client.
-- **Dossiers virtuels** : chaque compte voit des montages (chemin virtuel → dossier Windows) avec 6 droits : lister, télécharger, envoyer/écraser, supprimer, renommer, créer des dossiers. Protection contre `..`, chemins absolus, flux NTFS (`fichier:flux`), noms réservés (`NUL`, `CON`…), liens/jonctions sortant du montage.
+- **Dossiers virtuels** : chaque compte voit des montages (chemin virtuel → dossier local) avec 6 droits : lister, télécharger, envoyer/écraser, supprimer, renommer, créer des dossiers. Protection contre `..`, chemins absolus, flux NTFS (`fichier:flux`), noms réservés (`NUL`, `CON`…), liens/jonctions sortant du montage.
 - **Groupes** : montages et limites partagés ; l'utilisateur surcharge (champ vide = hérite, 0 = illimité).
 - **Limites** : quota disque, volume journalier entrant/sortant (comptés en continu, partagés entre sessions), débit montant/descendant, sessions simultanées, plages horaires.
 - **Sécurité** : listes blanche/noire IP et CIDR (IPv4/IPv6), IP autorisées par compte, bannissement automatique après N échecs, bannissement manuel, TLS obligatoire possible.

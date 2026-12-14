@@ -1,14 +1,16 @@
 {
   "name": "serverftp",
   "version": "1.0.7",
-  "description": "Serveur FTP/FTPS pour Windows avec console d'administration",
+  "description": "Serveur FTP/FTPS pour Windows, Linux et macOS avec console d'administration",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
     "server": "node src/cli.js",
     "test": "node --test test/*.test.js",
     "icon": "node scripts/make-icon.js",
-    "dist": "node scripts/make-icon.js && electron-builder --win nsis --publish never"
+    "dist": "node scripts/make-icon.js && electron-builder --win nsis --publish never",
+    "dist:linux": "node scripts/make-icon.js && electron-builder --linux --publish never",
+    "dist:mac": "node scripts/make-icon.js && electron-builder --mac --publish never"
   },
   "author": "ServerFTP",
   "license": "MIT",
@@ -35,16 +37,6 @@
       "package.json"
     ],
     "asar": false,
-    "extraResources": [
-      {
-        "from": "node_modules/node-windows/bin/winsw/winsw.exe",
-        "to": "winsw.exe"
-      },
-      {
-        "from": "node_modules/node-windows/bin/winsw/winsw.exe.config",
-        "to": "winsw.exe.config"
-      }
-    ],
     "win": {
       "target": [
         {
@@ -54,7 +46,17 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "node_modules/node-windows/bin/winsw/winsw.exe",
+          "to": "winsw.exe"
+        },
+        {
+          "from": "node_modules/node-windows/bin/winsw/winsw.exe.config",
+          "to": "winsw.exe.config"
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -66,6 +68,48 @@
       "include": "build/installer.nsh",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Network",
+      "executableName": "serverftp",
+      "maintainer": "CyrilJl",
+      "synopsis": "Serveur FTP/FTPS avec console d'administration"
+    },
+    "deb": {
+      "afterInstall": "build/linux/after-install.sh",
+      "afterRemove": "build/linux/after-remove.sh"
+    },
+    "rpm": {
+      "afterInstall": "build/linux/after-install.sh",
+      "afterRemove": "build/linux/after-remove.sh"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities"
     }
   },
   "repository": {

@@ -143,13 +143,15 @@ class Store extends EventEmitter {
         bruteforce: { ...def.security.bruteforce, ...((raw.security || {}).bruteforce || {}) },
       },
       groups: (raw.groups || []).map((g) => this._normGroup(g)),
-      users: (raw.users || []).map((u) => this._normUser(u)),
+      // Comptes du test ftptest.net restés après un arrêt en plein test : supprimés au chargement
+      users: (raw.users || []).filter((u) => !u.temporary).map((u) => this._normUser(u)),
     };
+    const leftovers = (raw.users || []).length - this.data.users.length;
     const st = this.data.settings;
     st.lang = st.lang ? normLang(st.lang) : defaultLang();
     setLang(st.lang);
     if (!st.banner && !raw.settings) st.banner = L('ServerFTP prêt.', 'ServerFTP ready.');
-    if (!fs.existsSync(this.file)) this.save();
+    if (!fs.existsSync(this.file) || leftovers) this.save();
   }
 
   save() {
@@ -181,6 +183,7 @@ class Store extends EventEmitter {
       limits: normalizeLimits(u.limits),
       allowedIps: Array.isArray(u.allowedIps) ? u.allowedIps.map(String).filter(Boolean) : [],
       createdAt: u.createdAt || new Date().toISOString(),
+      ...(u.temporary ? { temporary: true } : {}),
     };
   }
 
@@ -216,7 +219,7 @@ class Store extends EventEmitter {
     return { ...rest, hasPassword: !!passwordHash };
   }
 
-  listUsers() { return this.data.users.map((u) => this.publicUser(u)); }
+  listUsers() { return this.data.users.filter((u) => !u.temporary).map((u) => this.publicUser(u)); }
   listGroups() { return clone(this.data.groups); }
 
   saveUser(input) {

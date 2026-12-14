@@ -347,3 +347,17 @@ td.actions { text-align: right; white-space: nowrap; }
 .theme-toggle:hover { color: var(--text); background: var(--hover-bg); }
 .theme-toggle svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 #lang-toggle { margin-right: 8px; }
+
+/* Test ftptest.net */
+.ft-log { font-family: var(--mono); font-size: 12px; line-height: 1.55; max-height: 40vh; min-height: 120px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; }
+.ft-line { white-space: pre-wrap; word-break: break-word; }
+.ft-good { color: var(--good); }
+.ft-warn { color: var(--warn); }
+.ft-bad { color: var(--bad); }
+.ft-cmd { color: var(--accent); }
+.ft-reply { color: var(--text); }
+
+/* macOS : boutons de fenêtre natifs en haut à gauche (au-dessus du logo), rien à droite */
+[data-platform="darwin"] .sidebar { padding-top: 40px; }
+[data-platform="darwin"] .theme-toggle { margin-right: 0; }
+[data-platform="darwin"] #lang-toggle { margin-right: 8px; }

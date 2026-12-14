@@ -33,8 +33,8 @@ const md5 = (pw) => `<password index="2"><hash>${b64(crypto.createHash('md5').up
 fs.writeFileSync(path.join(fzDir, 'groups.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <filezilla xmlns:fz="https://filezilla-project.org" xmlns="https://filezilla-project.org" fz:product_flavour="standard" fz:product_version="1.10.0">
   <group name="equipe">
-    <mount_point tvfs_path="/commun" access="0" native_path="${ftpRoot}\\commun" new_native_path="" recursive="2" flags="0" />
-    <mount_point tvfs_path="/perso" access="1" native_path="${ftpRoot}\\perso\\%u" new_native_path="" recursive="2" flags="1" />
+    <mount_point tvfs_path="/commun" access="0" native_path="${path.join(ftpRoot, 'commun')}" new_native_path="" recursive="2" flags="0" />
+    <mount_point tvfs_path="/perso" access="1" native_path="${path.join(ftpRoot, 'perso', '%u')}" new_native_path="" recursive="2" flags="1" />
     <rate_limits inbound="unlimited" outbound="204800" session_inbound="unlimited" session_outbound="unlimited" />
     <allowed_ips></allowed_ips>
     <disallowed_ips></disallowed_ips>
@@ -62,7 +62,7 @@ fs.writeFileSync(path.join(fzDir, 'users.xml'), `<?xml version="1.0" encoding="U
     <methods>password</methods>
   </user>
   <user name="vieux" enabled="true">
-    <mount_point tvfs_path="/" access="1" native_path="" new_native_path="${ftpRoot}\\commun" recursive="1" flags="0" />
+    <mount_point tvfs_path="/" access="1" native_path="" new_native_path="${path.join(ftpRoot, 'commun')}" recursive="1" flags="0" />
     <mount_point tvfs_path="/off" access="2" native_path="${ftpRoot}" new_native_path="" recursive="2" flags="0" />
     <mount_point tvfs_path="/vide" access="1" native_path="" new_native_path="" recursive="2" flags="0" />
     <session_count_limit>3</session_count_limit>
@@ -70,7 +70,7 @@ fs.writeFileSync(path.join(fzDir, 'users.xml'), `<?xml version="1.0" encoding="U
     ${sha512('mdp-vieux')}
   </user>
   <user name="tres.vieux" enabled="true">
-    <mount_point tvfs_path="/" access="0" native_path="${ftpRoot}\\commun" new_native_path="" recursive="2" flags="0" />
+    <mount_point tvfs_path="/" access="0" native_path="${path.join(ftpRoot, 'commun')}" new_native_path="" recursive="2" flags="0" />
     ${md5('mdp-md5')}
   </user>
   <user name="windows" enabled="true">

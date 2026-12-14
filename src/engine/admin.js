@@ -6,6 +6,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { isValidRule } = require('./security');
 const fzImport = require('./fzimport');
+const { FtpTester } = require('./ftptest');
 const { L } = require('../i18n');
 
 function checkRules(list, label) {
@@ -24,6 +25,7 @@ class AdminApi extends EventEmitter {
     audit.on('event', (e) => this.emit('audit', e));
     store.on('change', () => this.emit('state', this.state()));
     security.on('change', () => this.emit('state', this.state()));
+    this.ftpTester = new FtpTester(engine, { version: `ServerFTP/${version || 'dev'}`, emit: (e) => this.emit('ftptest', e) });
   }
 
   state() {
@@ -37,6 +39,7 @@ class AdminApi extends EventEmitter {
       bans: security.listBans(),
       dataDir,
       version: this.version,
+      ftptestRunning: this.ftpTester.running,
     };
   }
 
@@ -96,6 +99,14 @@ class AdminApi extends EventEmitter {
         await server.reloadTls();
         return server.status().tls;
       },
+
+      // Test depuis Internet via ftptest.net ; le journal arrive par l'événement « ftptest »
+      'ftptest:start': (opts) => {
+        const r = this.ftpTester.start(opts || {});
+        this.emit('state', this.state());
+        return r;
+      },
+      'ftptest:stop': () => { this.ftpTester.stop(); },
 
       // Import FileZilla Server : lecture faite par le processus qui détient le moteur
       // (le service tourne en SYSTEM et peut lire C:\ProgramData\filezilla-server).

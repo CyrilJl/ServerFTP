@@ -1,9 +1,10 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = new Set(['tick', 'audit', 'state', 'toast']);
+const EVENTS = new Set(['tick', 'audit', 'state', 'toast', 'ftptest']);
 
 contextBridge.exposeInMainWorld('api', {
+  platform: process.platform,
   call: async (method, ...args) => {
     const r = await ipcRenderer.invoke('rpc', method, args);
     if (!r.ok) throw new Error(r.error);

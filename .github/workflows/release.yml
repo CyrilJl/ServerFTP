@@ -1,5 +1,5 @@
-# Construit l'installateur Windows à chaque tag de version (vX.Y.Z) et le publie
-# dans une release GitHub. Lancement manuel possible (artefact seulement, sans release).
+# Construit les installateurs Windows, Linux et macOS à chaque tag de version (vX.Y.Z)
+# et les publie dans une release GitHub. Lancement manuel possible (artefacts seulement, sans release).
 name: Release
 
 on:
@@ -12,7 +12,22 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            dist: dist
+            files: dist/*.exe
+          - os: ubuntu-latest
+            dist: dist:linux
+            files: |
+              dist/*.deb
+              dist/*.rpm
+          - os: macos-latest
+            dist: dist:mac
+            files: dist/*.dmg
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,23 +41,45 @@ jobs:
         shell: bash
         run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
 
+      # rpmbuild, nécessaire au paquet .rpm
+      - name: Outils Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
       - run: npm ci
 
       - name: Tests
         run: npm test
 
-      - name: Installateur NSIS
-        run: npm run dist
+      # macOS : signature et notarisation si les secrets CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID,
+      # APPLE_APP_SPECIFIC_PASSWORD et APPLE_TEAM_ID sont définis ; sinon application non signée.
+      - name: Installateur
+        run: npm run ${{ matrix.dist }}
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ServerFTP-setup
-          path: dist/*.exe
+          name: ServerFTP-${{ runner.os }}
+          path: ${{ matrix.files }}
           if-no-files-found: error
 
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Release GitHub
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --title "ServerFTP $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "ServerFTP $GITHUB_REF_NAME" --generate-notes

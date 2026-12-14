@@ -35,7 +35,7 @@ function broadcast(channel, payload) {
   const msg = `data: ${JSON.stringify({ channel, payload })}\n\n`;
   for (const res of clients) res.write(msg);
 }
-for (const ch of ['tick', 'audit', 'state']) admin.on(ch, (p) => broadcast(ch, p));
+for (const ch of ['tick', 'audit', 'state', 'ftptest']) admin.on(ch, (p) => broadcast(ch, p));
 
 const api = http.createServer((req, res) => {
   if (!authorized(req)) { res.writeHead(403).end(); return; }

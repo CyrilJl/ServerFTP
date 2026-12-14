@@ -27,12 +27,15 @@ const parser = new XMLParser({
   isArray: (name) => ARRAYS.has(name),
 });
 
+// Emplacement connu sous Windows seulement ; ailleurs, l'utilisateur choisit le dossier.
 function defaultDir() {
+  if (process.platform !== 'win32') return '';
   return path.join(process.env.ProgramData || 'C:\\ProgramData', 'filezilla-server');
 }
 
 function detect() {
   const dir = defaultDir();
+  if (!dir) return { dir, exists: false, readable: false };
   const file = path.join(dir, 'users.xml');
   let readable = false;
   let exists = false;

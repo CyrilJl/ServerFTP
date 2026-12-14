@@ -102,7 +102,10 @@ class FtpServer extends EventEmitter {
       srv.once('error', reject);
       srv.listen(s.port, s.host, () => { srv.off('error', reject); resolve(); });
     }).catch((e) => {
-      this.lastError = e.code === 'EADDRINUSE' ? L(`Le port ${s.port} est déjà utilisé (FileZilla Server tourne encore ?).`, `Port ${s.port} is already in use (is FileZilla Server still running?).`) : e.message;
+      this.lastError = e.code === 'EADDRINUSE' ? L(`Le port ${s.port} est déjà utilisé (FileZilla Server tourne encore ?).`, `Port ${s.port} is already in use (is FileZilla Server still running?).`)
+        // Linux : ports < 1024 réservés à root, sauf pour le service (CAP_NET_BIND_SERVICE)
+        : e.code === 'EACCES' && s.port < 1024 ? L(`Port ${s.port} refusé : sous Linux, les ports inférieurs à 1024 demandent le service (Paramètres → Installer comme service) ou un port ≥ 1024 (ex. 2121).`, `Port ${s.port} denied: on Linux, ports below 1024 require the service (Settings → Install as a service) or a port ≥ 1024 (e.g. 2121).`)
+        : e.message;
       throw new Error(this.lastError);
     });
     srv.on('error', (e) => this.audit.log({ type: 'error', message: e.message }));
