@@ -143,7 +143,8 @@ test('Aperçu : conversion des comptes, groupes, droits et avertissements', () =
   assert.deepStrictEqual(vieux.mounts.map((m) => m.virtualPath), ['/']);
   assert.strictEqual(vieux.mounts[0].perms.mkdir, false);
   assert.strictEqual(vieux.mounts[0].localPath, path.join(ftpRoot, 'commun'), 'new_native_path (FileZilla ≥ 1.8)');
-  assert.ok(vieux.warnings.some((w) => /\/vide.*absent ou relatif/.test(w)));
+  // Langue des messages : celle du système (anglais sur les machines de CI)
+  assert.ok(vieux.warnings.some((w) => /\/vide.*(absent ou relatif|missing or relative)/.test(w)));
   assert.strictEqual(vieux.limits.upKBps, 100);
   assert.strictEqual(vieux.limits.maxSessions, 3);
   assert.ok(p.users.find((u) => u.name === 'windows').warnings.some((w) => /%<home>/.test(w)));
