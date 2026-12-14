@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ServerFTP — serveur FTP/FTPS pour Windows</title>
-  <meta name="description" content="Serveur FTP/FTPS open source pour Windows, avec console d'administration : comptes, dossiers virtuels, quotas, journal d'audit, service Windows, import FileZilla Server.">
+  <title>ServerFTP — serveur FTP/FTPS pour Windows, Linux et macOS</title>
+  <meta name="description" content="Serveur FTP/FTPS open source pour Windows, Linux et macOS, avec console d'administration : comptes, dossiers virtuels, quotas, journal d'audit, service système, import FileZilla Server.">
   <link rel="alternate" hreflang="fr" href="./">
   <link rel="alternate" hreflang="en" href="en/">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -31,13 +31,13 @@
 <main>
   <div class="wrap hero">
     <span class="eyebrow"><i></i>Open source · licence MIT</span>
-    <h1>Serveur FTP et FTPS pour Windows</h1>
-    <p class="lead">Moteur FTP/FTPS en Node.js et console d'administration : comptes, dossiers, quotas, journal d'audit. Tourne comme application ou comme service Windows. Importe une configuration FileZilla Server.</p>
+    <h1>Serveur FTP et FTPS pour Windows, Linux et macOS</h1>
+    <p class="lead">Moteur FTP/FTPS en Node.js et console d'administration : comptes, dossiers, quotas, journal d'audit. Tourne comme application ou comme service système (service Windows, systemd, launchd). Importe une configuration FileZilla Server.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/CyrilJl/ServerFTP/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>Télécharger pour Windows</a>
+      <a class="btn primary" href="https://github.com/CyrilJl/ServerFTP/releases/latest"><svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>Télécharger</a>
       <a class="btn" href="https://github.com/CyrilJl/ServerFTP"><svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code source</a>
     </div>
-    <p class="meta">Installateur x64 · interface en français ou en anglais</p>
+    <p class="meta">Windows x64 (.exe) · Linux x64 (.deb, .rpm) · macOS arm64 et x64 (.dmg) · interface en français ou en anglais</p>
     <div class="shot"><img src="assets/shots/fr/dashboard.png" alt="Tableau de bord : débits en temps réel, volume par jour, activité récente" width="2309" height="1507"></div>
   </div>
 
@@ -78,8 +78,8 @@
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/></svg>
-          <h3>Service Windows</h3>
-          <p>Démarre avec la machine, sans session ouverte. La console devient un client de l'API locale, protégée par jeton.</p>
+          <h3>Service système</h3>
+          <p>Service Windows, systemd ou launchd : démarre avec la machine, sans session ouverte. La console devient un client de l'API locale, protégée par jeton.</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
@@ -120,19 +120,21 @@
     <div class="wrap">
       <h2>Installation</h2>
       <div class="steps">
-        <div class="step"><h3>Télécharger</h3><p>Récupérer <code>ServerFTP Setup X.Y.Z.exe</code> dans les <a href="https://github.com/CyrilJl/ServerFTP/releases/latest"><u>releases</u></a> et l'exécuter.</p></div>
+        <div class="step"><h3>Télécharger</h3><p>Dans les <a href="https://github.com/CyrilJl/ServerFTP/releases/latest"><u>releases</u></a> : <code>ServerFTP Setup X.Y.Z.exe</code> (Windows), <code>.deb</code> ou <code>.rpm</code> (Linux x64), <code>.dmg</code> (macOS Apple Silicon ou Intel).</p></div>
         <div class="step"><h3>Créer les comptes</h3><p>Utilisateurs → Nouvel utilisateur, ou Importer depuis FileZilla pour reprendre une configuration existante.</p></div>
-        <div class="step"><h3>Passer en service</h3><p>Paramètres → Installer comme service Windows. Le serveur démarre alors avec la machine.</p></div>
+        <div class="step"><h3>Passer en service</h3><p>Paramètres → Installer comme service. Le serveur démarre alors avec la machine.</p></div>
       </div>
-      <p class="note">L'installateur n'est pas signé : Windows SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »). Ouvrir dans le pare-feu le port de contrôle et la plage de ports passifs (par défaut 50000-50100) ; derrière une box, renseigner l'IP publique dans Paramètres.</p>
-      <pre><span class="c"># Remplacer FileZilla Server : l'arrêter pour libérer le port 21 (PowerShell administrateur)</span>
+      <p class="note">Les installateurs ne sont pas signés. Windows : SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »). macOS : après copie dans Applications, lever la quarantaine avec <code>xattr -cr /Applications/ServerFTP.app</code>. Linux : sans le service, les ports inférieurs à 1024 (dont 21) sont refusés. Ouvrir dans le pare-feu le port de contrôle et la plage de ports passifs (par défaut 50000-50100) ; derrière une box, renseigner l'IP publique dans Paramètres.</p>
+      <pre><span class="c"># Linux</span>
+sudo apt install ./serverftp_X.Y.Z_amd64.deb      <span class="c"># ou : sudo dnf install ./serverftp-X.Y.Z.x86_64.rpm</span></pre>
+      <pre><span class="c"># Windows : remplacer FileZilla Server, l'arrêter pour libérer le port 21 (PowerShell administrateur)</span>
 Stop-Service filezilla-server; Set-Service filezilla-server -StartupType Disabled</pre>
 
       <table class="spec">
         <tr><th>Moteur</th><td>Node.js, sans bibliothèque FTP tierce</td></tr>
         <tr><th>Console</th><td>Electron, HTML/CSS/JS sans framework</td></tr>
-        <tr><th>Service</th><td>WinSW, compte SYSTEM ; API d'administration sur <code>127.0.0.1:14021</code>, avec jeton</td></tr>
-        <tr><th>Données</th><td><code>C:\ProgramData\ServerFTP</code> : configuration JSON, journal JSONL quotidien</td></tr>
+        <tr><th>Service</th><td>Windows : WinSW, compte SYSTEM. Linux : systemd. macOS : launchd. Sous Linux et macOS, le service tourne sous le compte de l'utilisateur. API d'administration sur <code>127.0.0.1:14021</code>, avec jeton</td></tr>
+        <tr><th>Données</th><td><code>C:\ProgramData\ServerFTP</code>, <code>~/.config/ServerFTP/data</code>, <code>~/Library/Application Support/ServerFTP/data</code> : configuration JSON, journal JSONL quotidien</td></tr>
         <tr><th>Non géré</th><td>FTPS implicite (port 990), SFTP</td></tr>
       </table>
     </div>
